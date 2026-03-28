@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS `partidas` (
     `codigo_sala`      VARCHAR(8)   NOT NULL,
     `estado`           ENUM('esperando','en_juego','finalizada','cancelada') DEFAULT 'esperando',
     `total_preguntas`  INT          DEFAULT 5,
+    `con_castigo`      TINYINT(1)   DEFAULT 0,
     `pregunta_actual`  INT          DEFAULT 0,
     `created_at`       TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
@@ -160,6 +161,20 @@ CREATE TABLE IF NOT EXISTS `castigos_asignados` (
         REFERENCES `castigos` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ──────────────────────────────────────────────────────────────
+-- TABLA: votos de castigo del equipo ganador
+-- ──────────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `votos_castigo` (
+    `id`         INT NOT NULL AUTO_INCREMENT,
+    `partida_id` INT NOT NULL,
+    `jugador_id` INT NOT NULL,
+    `voto`       TINYINT(1) NOT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_votos` (`partida_id`, `jugador_id`),
+    CONSTRAINT `fk_vc_partida` FOREIGN KEY (`partida_id`) REFERENCES `partidas` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_vc_jugador` FOREIGN KEY (`jugador_id`) REFERENCES `jugadores` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ══════════════════════════════════════════════════════════════
 -- DATOS DE EJEMPLO
 -- ══════════════════════════════════════════════════════════════
@@ -178,8 +193,8 @@ INSERT INTO `castigos` (`descripcion`, `activo`) VALUES
 -- PARTIDA DE EJEMPLO (para pruebas)
 -- ══════════════════════════════════════════════════════════════
 
-INSERT INTO `partidas` (`codigo_sala`, `estado`, `total_preguntas`, `pregunta_actual`)
-VALUES ('BIB-DEMO', 'esperando', 5, 0);
+INSERT INTO `partidas` (`codigo_sala`, `estado`, `total_preguntas`, `con_castigo`, `pregunta_actual`)
+VALUES ('BIB-DEMO', 'esperando', 5, 1, 0);
 
 -- Grupos de ejemplo
 INSERT INTO `grupos` (`partida_id`, `nombre`, `color_hex`, `maximo_jugadores`) VALUES

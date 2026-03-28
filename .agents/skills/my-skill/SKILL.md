@@ -56,14 +56,6 @@ description: Skill base para cualquier proyecto. Aplica estándares de desarroll
 - Nunca ejecutes ni modifiques la base de datos directamente desde el editor.
 - Cualquier cambio estructural o de datos iniciales se entrega como script:
   `/database/descripcion.sql`
-- El script incluye: el cambio principal + índices necesarios + valor DEFAULT
-  en ALTER TABLE para no romper registros existentes.
-- Índices en todas las columnas usadas en WHERE, JOIN u ORDER BY frecuentes.
-- Nunca `SELECT *`; selecciona solo las columnas que la operación necesita.
-- Nunca hagas queries dentro de loops; resuelve con JOINs o consultas únicas.
-- Soft-delete para datos críticos o con implicaciones legales; nunca hard-delete.
-
----
 
 ### 5. Seguridad
 - Toda entrada del usuario es potencialmente maliciosa: valida en backend

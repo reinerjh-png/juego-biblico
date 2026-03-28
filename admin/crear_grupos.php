@@ -22,11 +22,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         // Crear la partida
         $codigoSala = generarCodigoSala();
+        $conCastigo = isset($_POST['con_castigo']) ? 1 : 0;
         $stmt = $db->prepare("
-            INSERT INTO partidas (codigo_sala, estado, total_preguntas, pregunta_actual) 
-            VALUES (?, 'esperando', 5, 0)
+            INSERT INTO partidas (codigo_sala, estado, total_preguntas, con_castigo, pregunta_actual) 
+            VALUES (?, 'esperando', 5, ?, 0)
         ");
-        $stmt->execute([$codigoSala]);
+        $stmt->execute([$codigoSala, $conCastigo]);
         $partidaId = (int)$db->lastInsertId();
 
         // Crear los grupos
@@ -94,7 +95,18 @@ $coloresDisponibles = COLORES_GRUPOS;
         </div>
 
         <!-- Configuración por grupo -->
-        <div id="contenedor-grupos" class="grid-grupos-config"></div>
+        <div id="contenedor-grupos" class="grid-grupos-config" style="margin-bottom:1.5rem"></div>
+
+        <!-- Opciones de castigo -->
+        <div class="tarjeta" style="margin-bottom:1.5rem">
+            <h2 style="font-size:1.2rem;margin-bottom:1rem">Opciones adicionales</h2>
+            <div class="grupo-campo" style="display:flex;align-items:center;gap:0.75rem">
+                <input type="checkbox" name="con_castigo" id="con_castigo" value="1" checked style="width:20px;height:20px;accent-color:var(--exito);cursor:pointer">
+                <label for="con_castigo" class="etiqueta" style="margin:0;cursor:pointer">
+                    Habilitar selección de castigo para el equipo perdedor al final de la partida.
+                </label>
+            </div>
+        </div>
 
         <div style="display:flex;gap:1rem;justify-content:flex-end;margin-top:1.5rem">
             <a href="<?= RUTA_BASE ?>admin/dashboard.php" class="btn btn-contorno">Cancelar</a>

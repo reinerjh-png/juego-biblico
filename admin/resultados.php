@@ -158,13 +158,14 @@ $castigoAsignado = $stmtCaExiste->fetch();
     </div>
 
     <!-- SECCIÓN DE CASTIGOS -->
-    <?php if (!$castigoAsignado): ?>
-    <div class="seccion-castigo" style="text-align:left">
-        <h2 style="text-align:center;margin-bottom:0.5rem">⚡ ¿Imponer Castigo?</h2>
-        <p style="text-align:center;color:var(--texto-secundario);margin-bottom:1.5rem">
-            ¿Desea el equipo ganador (<strong style="color:<?= htmlspecialchars($puntajes[0]['color_hex'] ?? '#fff') ?>"><?= htmlspecialchars($puntajes[0]['nombre'] ?? '') ?></strong>) 
-            imponer un castigo al equipo perdedor?
-        </p>
+    <?php if ($partida['con_castigo']): ?>
+        <?php if (!$castigoAsignado): ?>
+        <div class="seccion-castigo" style="text-align:left">
+            <h2 style="text-align:center;margin-bottom:0.5rem">⚡ ¿Imponer Castigo?</h2>
+            <div class="alerta alerta-info" style="margin-bottom:1.5rem;text-align:center">
+                El equipo ganador (<strong style="color:<?= htmlspecialchars($puntajes[0]['color_hex'] ?? '#fff') ?>"><?= htmlspecialchars($puntajes[0]['nombre'] ?? '') ?></strong>) 
+                está votando en sus dispositivos. Sin embargo, puedes sobreescribir su decisión y asignar uno manualmente a continuación si lo deseas.
+            </div>
 
         <?php if (!empty($castigos)): ?>
         <form method="POST">
@@ -212,8 +213,9 @@ $castigoAsignado = $stmtCaExiste->fetch();
             "<?= htmlspecialchars($descCastigo) ?>"
         </p>
     </div>
-    <?php endif; ?>
-    <?php endif; ?>
+    <?php endif; ?> <!-- Cierre de !$castigoAsignado -->
+    <?php endif; ?> <!-- Cierre de $partida['con_castigo'] -->
+    <?php endif; ?> <!-- Cierre de !empty($puntajes) -->
 
 </main>
 

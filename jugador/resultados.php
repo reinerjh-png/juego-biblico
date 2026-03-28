@@ -40,34 +40,6 @@ foreach ($puntajes as $idx => $p) {
         break;
     }
 }
-
-// Buscar castigo si aplica (si el equipo quedó de último y hay un castigo)
-$castigoTexto = null;
-if ($posicionJugador === count($puntajes) && count($puntajes) > 1) {
-    // Si soy el último
-    $stmtCastigo = $db->prepare("
-        SELECT c.descripcion 
-        FROM castigos_asignados ca
-        JOIN castigos c ON c.id = ca.castigo_id
-        WHERE ca.partida_id = ? AND ca.grupo_perdedor_id = ?
-        LIMIT 1
-    ");
-    $stmtCastigo->execute([$partId, $grupoId]);
-    $castigoTexto = $stmtCastigo->fetchColumn();
-} elseif ($posicionJugador === 1 && count($puntajes) > 1) {
-    // Si soy el primero, ver si asignaron castigo al último
-    $stmtCastigo = $db->prepare("
-        SELECT c.descripcion, g.nombre 
-        FROM castigos_asignados ca
-        JOIN castigos c ON c.id = ca.castigo_id
-        JOIN grupos g ON g.id = ca.grupo_perdedor_id
-        WHERE ca.partida_id = ? AND ca.grupo_ganador_id = ?
-        LIMIT 1
-    ");
-    $stmtCastigo->execute([$partId, $grupoId]);
-    $castigoInfo = $stmtCastigo->fetch();
-}
-
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -163,24 +135,9 @@ if ($posicionJugador === count($puntajes) && count($puntajes) > 1) {
         </div>
     </div>
 
-    <!-- Si le asignaron un castigo (solo si la página se recarga, ya que polling se detiene, 
-         pero implementaremos long polling corto solo para chequear castigos si no hay uno) -->
-    <div id="zona-castigo">
-        <?php if ($castigoTexto): ?>
-        <div class="sobre-castigo animar-entrar">
-            <span class="sobre-icono">⚡</span>
-            <h3 style="color:var(--error);margin-bottom:0.5rem">¡TIENEN UN CASTIGO!</h3>
-            <p style="color:var(--blanco-suave)">El equipo ganador decidió que deben:</p>
-            <div class="sobre-castigo-texto" style="margin-top:1rem;padding:1rem;border:1px dashed rgba(230,57,70,0.5);border-radius:var(--radio-md)">
-                "<?= htmlspecialchars($castigoTexto) ?>"
-            </div>
-        </div>
-        <?php elseif (!empty($castigoInfo)): ?>
-        <div class="alerta alerta-exito animar-entrar" style="margin-top:2rem">
-            Han aplicado el castigo <strong>"<?= htmlspecialchars($castigoInfo['descripcion']) ?>"</strong> 
-            al equipo <strong><?= htmlspecialchars($castigoInfo['nombre']) ?></strong>.
-        </div>
-        <?php endif; ?>
+    <!-- Zona donde se carga la nueva elección de castigos por AJAX -->
+    <div id="zona-castigo" style="margin-top:2rem;">
+        <div class="spinner"></div> Sincronizando resultados...
     </div>
 
     <div style="margin-top:3rem;margin-bottom:2rem">
@@ -191,24 +148,151 @@ if ($posicionJugador === count($puntajes) && count($puntajes) > 1) {
 
 </main>
 
-<script src="<?= RUTA_BASE ?>assets/js/polling.js"></script>
 <script>
-    // Un polling ligero solo para ver si el admin asigan castigo después de que cargo la página
-    // (el admin lo hace en la página de resultados).
-    <?php if (!$castigoTexto && empty($castigoInfo)): ?>
     const JUGADOR_ID = <?= $jugId ?>;
     const PARTIDA_ID = <?= $partId ?>;
-    
-    setInterval(async () => {
+    let pollInterval = null;
+
+    async function votar(voto) {
         try {
-            const res = await fetch('/juego-biblico/api/estado_juego.php?partida_id=' + PARTIDA_ID + '&jugador_id=' + JUGADOR_ID + '&check_castigo=1');
+            const btnSi = document.getElementById('btn-votar-si');
+            const btnNo = document.getElementById('btn-votar-no');
+            if (btnSi) btnSi.disabled = true;
+            if (btnNo) btnNo.disabled = true;
+
+            await fetch('/juego-biblico/api/votar_castigo.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ voto: voto })
+            });
+            obtenerEstadoCastigo(); 
+        } catch(e) {}
+    }
+
+    async function asignarCastigo(id) {
+        try {
+            document.querySelectorAll('.btn-elegir-castigo').forEach(b => b.disabled = true);
+            await fetch('/juego-biblico/api/seleccionar_castigo.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ castigo_id: id })
+            });
+            obtenerEstadoCastigo(); 
+        } catch(e) {}
+    }
+
+    async function obtenerEstadoCastigo() {
+        try {
+            const res = await fetch('/juego-biblico/api/estado_castigo.php?partida_id=' + PARTIDA_ID + '&jugador_id=' + JUGADOR_ID);
             const data = await res.json();
-            if (data.castigo_recibido) {
-                location.reload(); // Recargar para mostrar el castigo completo
+            
+            const zona = document.getElementById('zona-castigo');
+
+            if (!data.con_castigo) {
+                if (pollInterval) clearInterval(pollInterval);
+                zona.innerHTML = '';
+                return;
             }
+            
+            if (data.estado === 'asignado') {
+                if (pollInterval) clearInterval(pollInterval);
+                if (data.soy_perdedor) {
+                    zona.innerHTML = `
+                    <div class="sobre-castigo animar-entrar">
+                        <span class="sobre-icono">⚡</span>
+                        <h3 style="color:var(--error);margin-bottom:0.5rem">¡TIENEN UN CASTIGO!</h3>
+                        <p style="color:var(--blanco-suave)">El equipo ganador decidió que deben:</p>
+                        <div class="sobre-castigo-texto" style="margin-top:1rem;padding:1rem;border:1px dashed rgba(230,57,70,0.5);border-radius:var(--radio-md)">
+                            "${escapeHtml(data.descripcion)}"
+                        </div>
+                    </div>`;
+                } else {
+                    zona.innerHTML = `
+                    <div class="alerta alerta-exito animar-entrar" style="margin-top:2rem">
+                        El castigo <strong>"${escapeHtml(data.descripcion)}"</strong> ha sido asignado al equipo <strong>${escapeHtml(data.nombre_perdedor)}</strong>.
+                    </div>`;
+                }
+                return;
+            }
+
+            if (data.estado === 'votacion') {
+                if (data.decision === 'rechazado') {
+                    if (pollInterval) clearInterval(pollInterval);
+                    zona.innerHTML = `
+                    <div class="alerta animar-entrar" style="margin-top:2rem">
+                        El equipo ganador decidió que <strong>no habrá castigo</strong> en esta partida.
+                    </div>`;
+                    return;
+                }
+
+                if (data.decision === 'aprobado') {
+                    if (data.es_ganador) {
+                        let html = `
+                            <div class="tarjeta animar-entrar">
+                                <h3 style="color:var(--dorado);margin-bottom:1rem">Elijan el castigo</h3>
+                                <p style="color:var(--blanco-suave);margin-bottom:1rem">La votación fue aprobada. Selecciona un castigo rápidamente para el equipo perdedor:</p>
+                                <div style="display:flex;flex-direction:column;gap:0.5rem">
+                        `;
+                        data.castigos.forEach(c => {
+                            html += `<button class="btn btn-contorno btn-elegir-castigo" onclick="asignarCastigo(${c.id})" style="text-align:left;padding:0.75rem">⚡ ${escapeHtml(c.descripcion)}</button>`;
+                        });
+                        html += `</div></div>`;
+                        zona.innerHTML = html;
+                    } else {
+                        zona.innerHTML = `
+                        <div class="alerta animar-entrar" style="margin-top:2rem">
+                            La votación fue aprobada. El equipo ganador está seleccionando el castigo... <div class="spinner" style="display:inline-block;width:15px;height:15px;margin-left:0.5rem"></div>
+                        </div>`;
+                    }
+                    return;
+                }
+
+                if (data.decision === 'pendiente') {
+                    if (data.es_ganador && !data.ya_voto) {
+                        zona.innerHTML = `
+                        <div class="tarjeta animar-entrar">
+                            <h3 style="color:var(--dorado-claro);margin-bottom:0.5rem">¿Castigar al equipo perdedor?</h3>
+                            <p style="color:var(--blanco-suave);margin-bottom:1.5rem">Todos los integrantes de tu equipo deben votar.</p>
+                            <div style="display:flex;gap:1rem;justify-content:center">
+                                <button id="btn-votar-si" class="btn btn-dorado btn-grande" style="flex:1" onclick="votar(1)">SÍ 👍</button>
+                                <button id="btn-votar-no" class="btn btn-contorno btn-grande" style="flex:1;border-color:var(--error);color:var(--error)" onclick="votar(0)">NO 👎</button>
+                            </div>
+                            <p style="font-size:0.85rem;color:var(--texto-secundario);margin-top:1rem;text-align:center">
+                                Votos actuales: <strong style="color:var(--exito)">${data.votos_si} Sí</strong> | <strong style="color:var(--error)">${data.votos_no} No</strong><br>
+                                De ${data.total_ganadores} integrantes en total
+                            </p>
+                        </div>`;
+                    } else if (data.es_ganador && data.ya_voto) {
+                        zona.innerHTML = `
+                        <div class="tarjeta animar-entrar" style="text-align:center">
+                            <h3 style="color:var(--dorado-claro);margin-bottom:1rem">¡Has Votado!</h3>
+                            <p style="color:var(--blanco-suave);">Esperando a tus compañeros de equipo... <div class="spinner" style="display:inline-block;width:15px;height:15px;margin-left:0.5rem"></div></p>
+                            <p style="font-size:0.85rem;color:var(--texto-secundario);margin-top:1rem">
+                                Votos actuales: <strong style="color:var(--exito)">${data.votos_si} Sí</strong> | <strong style="color:var(--error)">${data.votos_no} No</strong><br>
+                                De ${data.total_ganadores} integrantes en total
+                            </p>
+                        </div>`;
+                    } else {
+                        zona.innerHTML = `
+                        <div class="alerta animar-entrar" style="margin-top:2rem">
+                            El equipo ganador está votando si aplicarles un castigo... <div class="spinner" style="display:inline-block;width:15px;height:15px;margin-left:0.5rem"></div>
+                        </div>`;
+                    }
+                }
+            }
+
         } catch(e){}
-    }, 4000);
-    <?php endif; ?>
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+
+    // Iniciar polling
+    obtenerEstadoCastigo();
+    pollInterval = setInterval(obtenerEstadoCastigo, 3000);
+
 </script>
 </body>
 </html>
