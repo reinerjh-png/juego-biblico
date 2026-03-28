@@ -11,10 +11,10 @@ document.addEventListener('DOMContentLoaded', function () {
     const URL_RESPUESTA = '/juego-biblico/api/enviar_respuesta.php';
 
     // Estado local del cliente
-    let preguntaIdActual     = sessionStorage.getItem('pregunta_id_actual') || null;
-    let yaRespondio          = false;
-    let bannerGanadorVisible = false;
-    let bannerTimeout        = null;
+    let preguntaIdActual           = sessionStorage.getItem('pregunta_id_actual') || null;
+    let yaRespondio                = false;
+    let bannerGanadorVisible       = false;
+    let bannerMostradoParaPregunta = null;  // ID de la pregunta cuyo banner ya fue mostrado
 
     // ──────────────────────────────────────────────────
     // INICIALIZACIÓN
@@ -49,6 +49,7 @@ document.addEventListener('DOMContentLoaded', function () {
             preguntaIdActual = datos.pregunta_id;
             sessionStorage.setItem('pregunta_id_actual', preguntaIdActual);
             yaRespondio = datos.ya_respondio || false;
+            bannerMostradoParaPregunta = null;  // Permitir mostrar banner para la nueva pregunta
 
             if (bannerGanadorVisible) {
                 ocultarBannerGanador();
@@ -59,7 +60,11 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         // Misma pregunta: ¿hay ganador nuevo?
-        if (datos.ganador_declarado && datos.mensaje_ganador && !bannerGanadorVisible) {
+        // Solo mostrar el banner una vez por pregunta (evita el parpadeo cíclico del polling)
+        if (datos.ganador_declarado && datos.mensaje_ganador &&
+            !bannerGanadorVisible &&
+            String(datos.pregunta_id) !== String(bannerMostradoParaPregunta)) {
+            bannerMostradoParaPregunta = datos.pregunta_id;
             mostrarBannerGanador(datos.mensaje_ganador, datos.color_ganador);
         }
 
@@ -302,11 +307,8 @@ document.addEventListener('DOMContentLoaded', function () {
         `;
 
         document.body.appendChild(banner);
-
-        // Desaparecer automáticamente a los 3 segundos
-        bannerTimeout = setTimeout(() => {
-            ocultarBannerGanador();
-        }, 3000);
+        // El banner permanece visible hasta que el admin avance a la siguiente pregunta.
+        // Se oculta únicamente desde ocultarBannerGanador() al detectar cambio de pregunta.
     }
 
     function ocultarBannerGanador() {
@@ -317,10 +319,6 @@ document.addEventListener('DOMContentLoaded', function () {
             setTimeout(() => banner.remove(), 500);
         }
         bannerGanadorVisible = false;
-        if (bannerTimeout) {
-            clearTimeout(bannerTimeout);
-            bannerTimeout = null;
-        }
     }
 
     // ──────────────────────────────────────────────────

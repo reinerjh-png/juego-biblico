@@ -250,7 +250,7 @@ function obtenerEstadoJuego(int $partidaId, int $jugadorId): array {
                     if ($jugadorGrupoId == $ganador['grupo_id']) {
                         $respuesta['mensaje_ganador'] = "🏆 ¡Felicidades, su equipo {$nombreGrupo} ganó esta pregunta!";
                     } else {
-                        $respuesta['mensaje_ganador'] = "🏆 El equipo {$nombreGrupo} ganó esta pregunta. ¡Más suerte para la próxima!";
+                        $respuesta['mensaje_ganador'] = "😔 El equipo {$nombreGrupo} ganó esta pregunta. ¡Más suerte para la próxima!";
                     }
                 } else {
                     $nombreGrupo = str_replace('Equipo ', '', $ganador['nombre_grupo']);

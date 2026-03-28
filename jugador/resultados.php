@@ -70,7 +70,8 @@ foreach ($puntajes as $idx => $p) {
 
 <!-- Confeti si quedó primero -->
 <?php if ($posicionJugador === 1): ?>
-<div id="confeti-container"></div>
+<div id="confeti-container">
+</div>
 <script>
     function crearConfeti() {
         const colores = ['#F0C96E', '#C9A84C', '#2DC653', '#4CC9F0', '#F72585', '#E63946'];
@@ -135,7 +136,7 @@ foreach ($puntajes as $idx => $p) {
         </div>
     </div>
 
-    <!-- Zona donde se carga la nueva elección de castigos por AJAX -->
+    <!-- Zona donde se carga la elección de castigos por AJAX -->
     <div id="zona-castigo" style="margin-top:2rem;">
         <div class="spinner"></div> Sincronizando resultados...
     </div>
@@ -152,6 +153,9 @@ foreach ($puntajes as $idx => $p) {
     const JUGADOR_ID = <?= $jugId ?>;
     const PARTIDA_ID = <?= $partId ?>;
     let pollInterval = null;
+    let _ultimaClaveUI = null; // Clave del último estado renderizado (evita parpadeo)
+
+    // ─── Acciones del jugador ──────────────────────────────────
 
     async function votar(voto) {
         try {
@@ -165,7 +169,8 @@ foreach ($puntajes as $idx => $p) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ voto: voto })
             });
-            obtenerEstadoCastigo(); 
+            _ultimaClaveUI = null; // forzar re-render tras votar
+            obtenerEstadoCastigo();
         } catch(e) {}
     }
 
@@ -177,116 +182,197 @@ foreach ($puntajes as $idx => $p) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ castigo_id: id })
             });
-            obtenerEstadoCastigo(); 
+            _ultimaClaveUI = null; // forzar re-render tras seleccionar
+            obtenerEstadoCastigo();
         } catch(e) {}
     }
 
+    // ─── Polling principal ─────────────────────────────────────
+
     async function obtenerEstadoCastigo() {
         try {
-            const res = await fetch('/juego-biblico/api/estado_castigo.php?partida_id=' + PARTIDA_ID + '&jugador_id=' + JUGADOR_ID);
+            const res = await fetch(
+                '/juego-biblico/api/estado_castigo.php?partida_id=' + PARTIDA_ID +
+                '&jugador_id=' + JUGADOR_ID
+            );
             const data = await res.json();
-            
+
             const zona = document.getElementById('zona-castigo');
 
+            // Sin módulo de castigo en esta partida
             if (!data.con_castigo) {
                 if (pollInterval) clearInterval(pollInterval);
                 zona.innerHTML = '';
                 return;
             }
-            
+
+            // ── Castigo ya asignado ──────────────────────────
             if (data.estado === 'asignado') {
                 if (pollInterval) clearInterval(pollInterval);
+                detenerConfeti();
                 if (data.soy_perdedor) {
-                    zona.innerHTML = `
-                    <div class="sobre-castigo animar-entrar">
-                        <span class="sobre-icono">⚡</span>
-                        <h3 style="color:var(--error);margin-bottom:0.5rem">¡TIENEN UN CASTIGO!</h3>
-                        <p style="color:var(--blanco-suave)">El equipo ganador decidió que deben:</p>
-                        <div class="sobre-castigo-texto" style="margin-top:1rem;padding:1rem;border:1px dashed rgba(230,57,70,0.5);border-radius:var(--radio-md)">
-                            "${escapeHtml(data.descripcion)}"
-                        </div>
-                    </div>`;
+                    renderizarSiCambio('asignado-perdedor', () => {
+                        zona.innerHTML = `
+                        <div class="sobre-castigo animar-entrar">
+                            <span class="sobre-icono">⚡</span>
+                            <h3 style="color:var(--error);margin-bottom:0.5rem">¡TIENEN UN CASTIGO!</h3>
+                            <p style="color:var(--blanco-suave)">El equipo ganador decidió que deben:</p>
+                            <div class="sobre-castigo-texto" style="margin-top:1rem;padding:1rem;border:1px dashed rgba(230,57,70,0.5);border-radius:var(--radio-md)">
+                                "${escapeHtml(data.descripcion)}"
+                            </div>
+                        </div>`;
+                    });
                 } else {
-                    zona.innerHTML = `
-                    <div class="alerta alerta-exito animar-entrar" style="margin-top:2rem">
-                        El castigo <strong>"${escapeHtml(data.descripcion)}"</strong> ha sido asignado al equipo <strong>${escapeHtml(data.nombre_perdedor)}</strong>.
-                    </div>`;
+                    renderizarSiCambio('asignado-ganador', () => {
+                        zona.innerHTML = `
+                        <div class="alerta alerta-exito animar-entrar" style="margin-top:2rem">
+                            El castigo <strong>"${escapeHtml(data.descripcion)}"</strong> ha sido asignado
+                            al equipo <strong>${escapeHtml(data.nombre_perdedor)}</strong>.
+                        </div>`;
+                    });
                 }
                 return;
             }
 
+            // ── Fase de votación ─────────────────────────────
             if (data.estado === 'votacion') {
+
+                // --- Votación rechazada ---
                 if (data.decision === 'rechazado') {
                     if (pollInterval) clearInterval(pollInterval);
-                    zona.innerHTML = `
-                    <div class="alerta animar-entrar" style="margin-top:2rem">
-                        El equipo ganador decidió que <strong>no habrá castigo</strong> en esta partida.
-                    </div>`;
+                    detenerConfeti();
+                    renderizarSiCambio('rechazado', () => {
+                        zona.innerHTML = `
+                        <div class="alerta animar-entrar" style="margin-top:2rem">
+                            El equipo ganador decidió que <strong>no habrá castigo</strong> en esta partida.
+                        </div>`;
+                    });
                     return;
                 }
 
+                // --- Votación aprobada → eligiendo castigo ---
                 if (data.decision === 'aprobado') {
+                    detenerConfeti();
                     if (data.es_ganador) {
-                        let html = `
+                        // Clave estable: no cambia aunque el servidor repita los mismos castigos
+                        renderizarSiCambio('aprobado-ganador-eligiendo', () => {
+                            let html = `
                             <div class="tarjeta animar-entrar">
                                 <h3 style="color:var(--dorado);margin-bottom:1rem">Elijan el castigo</h3>
-                                <p style="color:var(--blanco-suave);margin-bottom:1rem">La votación fue aprobada. Selecciona un castigo rápidamente para el equipo perdedor:</p>
-                                <div style="display:flex;flex-direction:column;gap:0.5rem">
-                        `;
-                        data.castigos.forEach(c => {
-                            html += `<button class="btn btn-contorno btn-elegir-castigo" onclick="asignarCastigo(${c.id})" style="text-align:left;padding:0.75rem">⚡ ${escapeHtml(c.descripcion)}</button>`;
+                                <p style="color:var(--blanco-suave);margin-bottom:1rem">
+                                    La votación fue aprobada. Selecciona un castigo rápidamente para el equipo perdedor:
+                                </p>
+                                <div style="display:flex;flex-direction:column;gap:0.5rem">`;
+                            data.castigos.forEach(c => {
+                                html += `<button class="btn btn-contorno btn-elegir-castigo"
+                                    onclick="asignarCastigo(${c.id})"
+                                    style="text-align:left;padding:0.75rem">
+                                    ⚡ ${escapeHtml(c.descripcion)}
+                                </button>`;
+                            });
+                            html += `</div></div>`;
+                            zona.innerHTML = html;
                         });
-                        html += `</div></div>`;
-                        zona.innerHTML = html;
                     } else {
-                        zona.innerHTML = `
-                        <div class="alerta animar-entrar" style="margin-top:2rem">
-                            La votación fue aprobada. El equipo ganador está seleccionando el castigo... <div class="spinner" style="display:inline-block;width:15px;height:15px;margin-left:0.5rem"></div>
-                        </div>`;
+                        renderizarSiCambio('aprobado-esperando-seleccion', () => {
+                            zona.innerHTML = `
+                            <div class="alerta animar-entrar" style="margin-top:2rem">
+                                La votación fue aprobada. El equipo ganador está seleccionando el castigo...
+                                <div class="spinner" style="display:inline-block;width:15px;height:15px;margin-left:0.5rem"></div>
+                            </div>`;
+                        });
                     }
                     return;
                 }
 
+                // --- Votación pendiente ---
                 if (data.decision === 'pendiente') {
+                    detenerConfeti();
+
                     if (data.es_ganador && !data.ya_voto) {
-                        zona.innerHTML = `
-                        <div class="tarjeta animar-entrar">
-                            <h3 style="color:var(--dorado-claro);margin-bottom:0.5rem">¿Castigar al equipo perdedor?</h3>
-                            <p style="color:var(--blanco-suave);margin-bottom:1.5rem">Todos los integrantes de tu equipo deben votar.</p>
-                            <div style="display:flex;gap:1rem;justify-content:center">
-                                <button id="btn-votar-si" class="btn btn-dorado btn-grande" style="flex:1" onclick="votar(1)">SÍ 👍</button>
-                                <button id="btn-votar-no" class="btn btn-contorno btn-grande" style="flex:1;border-color:var(--error);color:var(--error)" onclick="votar(0)">NO 👎</button>
-                            </div>
-                            <p style="font-size:0.85rem;color:var(--texto-secundario);margin-top:1rem;text-align:center">
-                                Votos actuales: <strong style="color:var(--exito)">${data.votos_si} Sí</strong> | <strong style="color:var(--error)">${data.votos_no} No</strong><br>
-                                De ${data.total_ganadores} integrantes en total
-                            </p>
-                        </div>`;
+                        // Clave incluye conteo para refrescar el contador sin parpadear botones
+                        renderizarSiCambio(`pendiente-votar-${data.votos_si}-${data.votos_no}`, () => {
+                            zona.innerHTML = `
+                            <div class="tarjeta animar-entrar">
+                                <h3 style="color:var(--dorado-claro);margin-bottom:0.5rem">¿Castigar al equipo perdedor?</h3>
+                                <p style="color:var(--blanco-suave);margin-bottom:1.5rem">Todos los integrantes de tu equipo deben votar.</p>
+                                <div style="display:flex;gap:1rem;justify-content:center">
+                                    <button id="btn-votar-si" class="btn btn-dorado btn-grande" style="flex:1" onclick="votar(1)">SÍ 👍</button>
+                                    <button id="btn-votar-no" class="btn btn-contorno btn-grande" style="flex:1;border-color:var(--error);color:var(--error)" onclick="votar(0)">NO 👎</button>
+                                </div>
+                                <p style="font-size:0.85rem;color:var(--texto-secundario);margin-top:1rem;text-align:center">
+                                    Votos actuales: <strong style="color:var(--exito)">${data.votos_si} Sí</strong>
+                                    | <strong style="color:var(--error)">${data.votos_no} No</strong><br>
+                                    De ${data.total_ganadores} integrantes en total
+                                </p>
+                            </div>`;
+                        });
+
                     } else if (data.es_ganador && data.ya_voto) {
-                        zona.innerHTML = `
-                        <div class="tarjeta animar-entrar" style="text-align:center">
-                            <h3 style="color:var(--dorado-claro);margin-bottom:1rem">¡Has Votado!</h3>
-                            <p style="color:var(--blanco-suave);">Esperando a tus compañeros de equipo... <div class="spinner" style="display:inline-block;width:15px;height:15px;margin-left:0.5rem"></div></p>
-                            <p style="font-size:0.85rem;color:var(--texto-secundario);margin-top:1rem">
-                                Votos actuales: <strong style="color:var(--exito)">${data.votos_si} Sí</strong> | <strong style="color:var(--error)">${data.votos_no} No</strong><br>
-                                De ${data.total_ganadores} integrantes en total
-                            </p>
-                        </div>`;
+                        renderizarSiCambio(`pendiente-ya-voto-${data.votos_si}-${data.votos_no}`, () => {
+                            zona.innerHTML = `
+                            <div class="tarjeta animar-entrar" style="text-align:center">
+                                <h3 style="color:var(--dorado-claro);margin-bottom:1rem">¡Has Votado!</h3>
+                                <p style="color:var(--blanco-suave);">Esperando a tus compañeros de equipo...
+                                    <div class="spinner" style="display:inline-block;width:15px;height:15px;margin-left:0.5rem"></div>
+                                </p>
+                                <p style="font-size:0.85rem;color:var(--texto-secundario);margin-top:1rem">
+                                    Votos actuales: <strong style="color:var(--exito)">${data.votos_si} Sí</strong>
+                                    | <strong style="color:var(--error)">${data.votos_no} No</strong><br>
+                                    De ${data.total_ganadores} integrantes en total
+                                </p>
+                            </div>`;
+                        });
+
                     } else {
-                        zona.innerHTML = `
-                        <div class="alerta animar-entrar" style="margin-top:2rem">
-                            El equipo ganador está votando si aplicarles un castigo... <div class="spinner" style="display:inline-block;width:15px;height:15px;margin-left:0.5rem"></div>
-                        </div>`;
+                        renderizarSiCambio('pendiente-perdedor-espera', () => {
+                            zona.innerHTML = `
+                            <div class="alerta animar-entrar" style="margin-top:2rem">
+                                El equipo ganador está votando si aplicarles un castigo...
+                                <div class="spinner" style="display:inline-block;width:15px;height:15px;margin-left:0.5rem"></div>
+                            </div>`;
+                        });
                     }
                 }
             }
 
-        } catch(e){}
+        } catch(e) {}
+    }
+
+    // ─── Helpers ───────────────────────────────────────────────
+
+    /**
+     * Solo llama a renderFn() si la clave de estado cambió.
+     * Evita re-renderizar el DOM cuando el servidor devuelve el mismo estado,
+     * eliminando el parpadeo cíclico en todos los estados de la UI.
+     */
+    function renderizarSiCambio(clave, renderFn) {
+        if (_ultimaClaveUI === clave) return;
+        _ultimaClaveUI = clave;
+        renderFn();
+    }
+
+    /**
+     * Detiene y elimina el confeti cuando inicia la fase de castigo.
+     * Solo actúa la primera vez (idempotente).
+     */
+    function detenerConfeti() {
+        const container = document.getElementById('confeti-container');
+        if (container) {
+            container.style.transition = 'opacity 0.8s ease';
+            container.style.opacity = '0';
+            setTimeout(() => container.remove(), 800);
+        }
     }
 
     function escapeHtml(text) {
         if (!text) return '';
-        return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        return String(text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
     }
 
     // Iniciar polling
