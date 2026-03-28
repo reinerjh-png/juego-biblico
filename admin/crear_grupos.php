@@ -43,8 +43,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt2->execute([$partidaId, 'Equipo ' . $color['nombre'], $color['hex'], $maxJugadores]);
         }
 
-        // Redirigir a crear preguntas
-        header("Location: " . RUTA_BASE . "admin/crear_preguntas.php?partida_id=" . $partidaId . "&nueva=1");
+        // Redirigir a editar partida (pestaña preguntas)
+        header("Location: " . RUTA_BASE . "admin/editar_partida.php?partida_id=" . $partidaId . "&tab=preguntas");
         exit;
     }
 }

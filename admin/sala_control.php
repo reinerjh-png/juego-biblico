@@ -39,7 +39,7 @@ $stmtPregs->execute([$partidaId]);
 $totalPreguntas = (int)$stmtPregs->fetchColumn();
 
 if ($totalPreguntas < MIN_PREGUNTAS) {
-    redirigir('admin/crear_preguntas.php?partida_id=' . $partidaId);
+    redirigir('admin/editar_partida.php?partida_id=' . $partidaId . '&tab=preguntas');
 }
 
 // Iniciar el juego si está en "esperando"

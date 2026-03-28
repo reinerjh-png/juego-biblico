@@ -71,7 +71,7 @@ juego-biblico/
 ├── admin/               # Panel del administrador
 │   ├── dashboard.php    # Lista de partidas
 │   ├── crear_grupos.php # Configurar equipos
-│   ├── crear_preguntas.php # Gestor de preguntas (con tabs móviles)
+│   ├── editar_partida.php # Configuración de equipos y gestor de preguntas (con tabs móviles)
 │   ├── sala_control.php # Control en vivo durante el juego
 │   └── resultados.php   # Podio final y asignación de castigo
 ├── api/                 # Endpoints PHP para el polling

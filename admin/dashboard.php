@@ -177,9 +177,9 @@ $partidas = $db->query("
                     <td>
                         <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
                             <?php if ($p['estado'] === 'esperando'): ?>
-                                <a href="<?= RUTA_BASE ?>admin/crear_preguntas.php?partida_id=<?= $p['id'] ?>" 
+                                <a href="<?= RUTA_BASE ?>admin/editar_partida.php?partida_id=<?= $p['id'] ?>"
                                    class="btn btn-contorno" style="padding:0.35rem 0.75rem;font-size:0.8rem">
-                                    📝 Preguntas
+                                    ✏️ Editar
                                 </a>
                                 <a href="<?= RUTA_BASE ?>admin/sala_control.php?partida_id=<?= $p['id'] ?>"
                                    class="btn btn-dorado" style="padding:0.35rem 0.75rem;font-size:0.8rem">
@@ -198,7 +198,7 @@ $partidas = $db->query("
                             <?php endif; ?>
 
                             <?php if ($p['estado'] === 'en_juego'): ?>
-                                <form method="POST" style="display:inline" 
+                                <form method="POST" style="display:inline"
                                       onsubmit="return confirm('¿Cancelar esta partida en curso?')">
                                     <input type="hidden" name="accion" value="cancelar_partida">
                                     <input type="hidden" name="partida_id" value="<?= $p['id'] ?>">
@@ -209,15 +209,15 @@ $partidas = $db->query("
                             <?php endif; ?>
 
                             <?php if ($p['estado'] === 'cancelada'): ?>
-                                <form method="POST" style="display:inline" onsubmit="return confirm('¿Reiniciar esta partida? Volverá al estado de espera y los jugadores podrán unirse nuevamente.')">
+                                <form method="POST" style="display:inline" onsubmit="return confirm('¿Reiniciar esta partida? Volverá al estado de espera.')">
                                     <input type="hidden" name="accion" value="reiniciar_partida">
                                     <input type="hidden" name="partida_id" value="<?= $p['id'] ?>">
                                     <button type="submit" class="btn btn-exito" style="padding:0.35rem 0.75rem;font-size:0.8rem">
                                         🔄 Reiniciar
                                     </button>
                                 </form>
-                                <a href="<?= RUTA_BASE ?>admin/crear_preguntas.php?partida_id=<?= $p['id'] ?>" class="btn btn-contorno" style="padding:0.35rem 0.75rem;font-size:0.8rem">
-                                    📝 Modificar
+                                <a href="<?= RUTA_BASE ?>admin/editar_partida.php?partida_id=<?= $p['id'] ?>" class="btn btn-contorno" style="padding:0.35rem 0.75rem;font-size:0.8rem">
+                                    ✏️ Editar
                                 </a>
                             <?php endif; ?>
 
