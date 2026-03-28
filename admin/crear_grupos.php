@@ -1,0 +1,163 @@
+<?php
+/**
+ * admin/crear_grupos.php — Configurar grupos/equipos de la nueva partida
+ */
+require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/sesion.php';
+require_once __DIR__ . '/../includes/conexion.php';
+require_once __DIR__ . '/../includes/funciones.php';
+
+requerirAutenticacionAdmin();
+
+$db      = obtenerConexion();
+$error   = '';
+$mensaje = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $cantidadGrupos = (int)($_POST['cantidad_grupos'] ?? 0);
+    $jugadoresPorGrupo = $_POST['jugadores_por_grupo'] ?? [];
+
+    if ($cantidadGrupos < MIN_GRUPOS || $cantidadGrupos > MAX_GRUPOS) {
+        $error = "La cantidad de grupos debe estar entre " . MIN_GRUPOS . " y " . MAX_GRUPOS . ".";
+    } else {
+        // Crear la partida
+        $codigoSala = generarCodigoSala();
+        $stmt = $db->prepare("
+            INSERT INTO partidas (codigo_sala, estado, total_preguntas, pregunta_actual) 
+            VALUES (?, 'esperando', 5, 0)
+        ");
+        $stmt->execute([$codigoSala]);
+        $partidaId = (int)$db->lastInsertId();
+
+        // Crear los grupos
+        $colores = COLORES_GRUPOS;
+        for ($i = 0; $i < $cantidadGrupos; $i++) {
+            $color          = $colores[$i % count($colores)];
+            $maxJugadores   = max(1, min((int)($jugadoresPorGrupo[$i] ?? 4), MAX_JUGADORES_GRUPO));
+
+            $stmt2 = $db->prepare("
+                INSERT INTO grupos (partida_id, nombre, color_hex, maximo_jugadores)
+                VALUES (?, ?, ?, ?)
+            ");
+            $stmt2->execute([$partidaId, 'Equipo ' . $color['nombre'], $color['hex'], $maxJugadores]);
+        }
+
+        // Redirigir a crear preguntas
+        header("Location: " . RUTA_BASE . "admin/crear_preguntas.php?partida_id=" . $partidaId . "&nueva=1");
+        exit;
+    }
+}
+
+$coloresDisponibles = COLORES_GRUPOS;
+?>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crear Grupos — <?= NOMBRE_APP ?></title>
+    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css">
+    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/admin.css">
+</head>
+<body class="pagina-admin">
+<header class="admin-topbar">
+    <div class="admin-topbar-logo">
+        <span class="icono">✝️</span>
+        <?= NOMBRE_APP ?> · Admin
+    </div>
+    <nav class="admin-topbar-acciones">
+        <a href="<?= RUTA_BASE ?>admin/dashboard.php">← Dashboard</a>
+    </nav>
+</header>
+
+<main class="admin-contenido" style="max-width:900px">
+    <h1 style="margin-bottom:0.25rem">Crear Nueva Partida</h1>
+    <p style="color:var(--texto-secundario);margin-bottom:2rem">Configura los equipos que participarán en esta ronda.</p>
+
+    <?php if ($error): ?>
+    <div class="alerta alerta-error">⚠️ <?= htmlspecialchars($error) ?></div>
+    <?php endif; ?>
+
+    <form method="POST" id="form-grupos">
+        <!-- Cantidad de grupos -->
+        <div class="tarjeta" style="margin-bottom:1.5rem">
+            <h2 style="font-size:1.2rem;margin-bottom:1rem">¿Cuántos equipos participarán?</h2>
+            <div style="display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap">
+                <div style="display:flex;align-items:center;gap:0.75rem">
+                    <button type="button" id="btn-menos" class="btn btn-contorno" style="width:42px;height:42px;padding:0;font-size:1.3rem;flex-shrink:0" aria-label="Reducir grupos">−</button>
+                    <span id="display-cantidad" style="font-family:var(--fuente-titulo);font-size:2.5rem;color:var(--dorado-claro);min-width:2rem;text-align:center">2</span>
+                    <button type="button" id="btn-mas" class="btn btn-contorno" style="width:42px;height:42px;padding:0;font-size:1.3rem;flex-shrink:0" aria-label="Agregar grupos">+</button>
+                </div>
+                <p style="color:var(--texto-secundario)">equipos (mínimo <?= MIN_GRUPOS ?>, máximo <?= MAX_GRUPOS ?>)</p>
+            </div>
+            <input type="hidden" name="cantidad_grupos" id="cantidad_grupos" value="2">
+        </div>
+
+        <!-- Configuración por grupo -->
+        <div id="contenedor-grupos" class="grid-grupos-config"></div>
+
+        <div style="display:flex;gap:1rem;justify-content:flex-end;margin-top:1.5rem">
+            <a href="<?= RUTA_BASE ?>admin/dashboard.php" class="btn btn-contorno">Cancelar</a>
+            <button type="submit" class="btn btn-dorado btn-grande">
+                Crear Partida y Configurar Preguntas →
+            </button>
+        </div>
+    </form>
+</main>
+
+<script>
+const COLORES = <?= json_encode(COLORES_GRUPOS) ?>;
+let cantidadActual = 2;
+
+function actualizarGrupos() {
+    const contenedor = document.getElementById('contenedor-grupos');
+    contenedor.innerHTML = '';
+
+    for (let i = 0; i < cantidadActual; i++) {
+        const color = COLORES[i % COLORES.length];
+        const div = document.createElement('div');
+        div.className = 'tarjeta-grupo-config';
+        div.style.borderColor  = color.hex;
+        div.style.boxShadow    = `0 0 20px ${color.hex}22`;
+
+        div.innerHTML = `
+            <div class="grupo-config-nombre" style="color:${color.hex}">
+                ⬤ Equipo ${color.nombre}
+            </div>
+            <div class="grupo-campo">
+                <label class="etiqueta" for="jugadores_${i}">Máximo de jugadores</label>
+                <input type="number" 
+                       id="jugadores_${i}"
+                       name="jugadores_por_grupo[${i}]"
+                       class="campo-texto"
+                       min="1" max="10" value="4"
+                       style="max-width:120px">
+            </div>
+        `;
+        contenedor.appendChild(div);
+    }
+}
+
+document.getElementById('btn-menos').addEventListener('click', function() {
+    if (cantidadActual > <?= MIN_GRUPOS ?>) {
+        cantidadActual--;
+        document.getElementById('display-cantidad').textContent = cantidadActual;
+        document.getElementById('cantidad_grupos').value = cantidadActual;
+        actualizarGrupos();
+    }
+});
+
+document.getElementById('btn-mas').addEventListener('click', function() {
+    if (cantidadActual < <?= MAX_GRUPOS ?>) {
+        cantidadActual++;
+        document.getElementById('display-cantidad').textContent = cantidadActual;
+        document.getElementById('cantidad_grupos').value = cantidadActual;
+        actualizarGrupos();
+    }
+});
+
+// Inicializar
+actualizarGrupos();
+</script>
+</body>
+</html>

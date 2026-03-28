@@ -1,0 +1,616 @@
+/* ══════════════════════════════════════════════════════════════
+   admin.css — Estilos del panel del administrador
+   ══════════════════════════════════════════════════════════════ */
+
+/* ──────────────────────────────────────────────────── 
+   LAYOUT DEL PANEL DE ADMIN
+   ──────────────────────────────────────────────────── */
+.pagina-admin {
+  min-height: 100vh;
+  background: var(--fondo-principal);
+}
+
+/* Barra superior del admin */
+.admin-topbar {
+  background: linear-gradient(90deg, #0D0D1A 0%, #12121E 100%);
+  border-bottom: 1px solid var(--borde-sutil);
+  padding: 0.75rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  backdrop-filter: blur(10px);
+}
+
+.admin-topbar-logo {
+  font-family: var(--fuente-titulo);
+  font-size: 1.1rem;
+  color: var(--dorado-claro);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.admin-topbar-logo span.icono {
+  font-size: 1.5rem;
+}
+
+.admin-topbar-acciones {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.admin-topbar-acciones a {
+  color: var(--texto-secundario);
+  font-size: 0.9rem;
+  transition: color var(--transicion-rapida);
+}
+
+.admin-topbar-acciones a:hover { color: var(--dorado); }
+
+/* Contenido principal */
+.admin-contenido {
+  padding: 2rem;
+  max-width: 1400px;
+  margin: 0 auto;
+  position: relative;
+  z-index: 1;
+}
+
+/* ──────────────────────────────────────────────────── 
+   DASHBOARD — STATS CARDS
+   ──────────────────────────────────────────────────── */
+.grid-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 2rem;
+}
+
+.stat-card {
+  background: var(--gradiente-card);
+  border: 1px solid var(--borde-sutil);
+  border-radius: var(--radio-lg);
+  padding: 1.5rem;
+  text-align: center;
+  transition: all var(--transicion-normal);
+}
+
+.stat-card:hover {
+  border-color: var(--dorado-oscuro);
+  box-shadow: var(--sombra-dorada);
+}
+
+.stat-numero {
+  font-family: var(--fuente-titulo);
+  font-size: 2.5rem;
+  font-weight: 900;
+  background: var(--gradiente-dorado);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  display: block;
+}
+
+.stat-etiqueta {
+  color: var(--texto-secundario);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-top: 0.25rem;
+}
+
+/* ──────────────────────────────────────────────────── 
+   TABLA DE PARTIDAS
+   ──────────────────────────────────────────────────── */
+.contenedor-tabla {
+  background: var(--gradiente-card);
+  border: 1px solid var(--borde-sutil);
+  border-radius: var(--radio-lg);
+  overflow: hidden;
+}
+
+.tabla-cabecera {
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--borde-sutil);
+}
+
+.tabla-cabecera h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+/* Chips de estado */
+.chip-estado {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border-radius: 99px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.chip-esperando  { background: rgba(244,162,97,0.2); color: #F4A261; border: 1px solid rgba(244,162,97,0.4); }
+.chip-en_juego   { background: rgba(45,198,83,0.2); color: #2DC653; border: 1px solid rgba(45,198,83,0.4); animation: brillar 2s ease-in-out infinite; }
+.chip-finalizada { background: rgba(158,158,158,0.2); color: #9E9E9E; border: 1px solid rgba(158,158,158,0.3); }
+.chip-cancelada  { background: var(--error-suave); color: var(--error); border: 1px solid rgba(230,57,70,0.4); }
+
+/* ──────────────────────────────────────────────────── 
+   CREACIÓN DE GRUPOS
+   ──────────────────────────────────────────────────── */
+.grid-grupos-config {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 1.25rem;
+  margin: 1.5rem 0;
+}
+
+.tarjeta-grupo-config {
+  border-radius: var(--radio-lg);
+  padding: 1.5rem;
+  border: 2px solid;
+  background: var(--fondo-card);
+  position: relative;
+  transition: all var(--transicion-normal);
+}
+
+.tarjeta-grupo-config:hover {
+  transform: translateY(-3px);
+}
+
+.grupo-config-nombre {
+  font-family: var(--fuente-titulo);
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+
+/* ──────────────────────────────────────────────────── 
+   CREAR PREGUNTAS
+   ──────────────────────────────────────────────────── */
+.tarjeta-pregunta {
+  background: var(--fondo-card);
+  border: 1px solid var(--borde-sutil);
+  border-radius: var(--radio-lg);
+  padding: 1.5rem;
+  margin-bottom: 1rem;
+  cursor: grab;
+  transition: all var(--transicion-normal);
+  position: relative;
+}
+
+.tarjeta-pregunta:hover {
+  border-color: var(--dorado-oscuro);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+}
+
+.tarjeta-pregunta.sortable-chosen {
+  cursor: grabbing;
+  opacity: 0.9;
+  border-color: var(--dorado);
+  box-shadow: var(--sombra-dorada);
+}
+
+.tarjeta-pregunta.sortable-ghost {
+  opacity: 0.3;
+}
+
+.pregunta-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.numero-pregunta {
+  width: 36px;
+  height: 36px;
+  background: var(--dorado-brillo);
+  border: 2px solid var(--dorado);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--fuente-titulo);
+  font-weight: 700;
+  color: var(--dorado-claro);
+  flex-shrink: 0;
+}
+
+.badge-tipo {
+  padding: 0.2rem 0.6rem;
+  border-radius: 99px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.badge-opcion_multiple { background: rgba(76,201,240,0.15); color: var(--info); border: 1px solid rgba(76,201,240,0.3); }
+.badge-texto_libre     { background: rgba(201,168,76,0.15); color: var(--dorado); border: 1px solid rgba(201,168,76,0.3); }
+.badge-imagen          { background: rgba(247,37,133,0.15); color: #F72585; border: 1px solid rgba(247,37,133,0.3); }
+
+/* Opciones múltiples en formulario */
+.grid-opciones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.opcion-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  background: var(--fondo-input);
+  border: 1px solid var(--borde-sutil);
+  border-radius: var(--radio-md);
+  transition: border-color var(--transicion-rapida);
+}
+
+.opcion-item:has(input[type="radio"]:checked) {
+  border-color: var(--exito);
+  background: var(--exito-suave);
+}
+
+/* Drag handle */
+.mango-arrastre {
+  color: var(--texto-tenue);
+  cursor: grab;
+  padding: 0.25rem;
+  font-size: 1.2rem;
+}
+
+/* ──────────────────────────────────────────────────── 
+   SALA DE CONTROL (admin durante el juego)
+   ──────────────────────────────────────────────────── */
+.sala-control-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 1.5rem;
+  height: calc(100vh - 80px);
+}
+
+.panel-pregunta-admin {
+  background: var(--gradiente-card);
+  border: 1px solid var(--borde-sutil);
+  border-radius: var(--radio-lg);
+  padding: 1.5rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.panel-respuestas-admin {
+  background: var(--gradiente-card);
+  border: 1px solid var(--borde-sutil);
+  border-radius: var(--radio-lg);
+  padding: 1.5rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.enunciado-admin {
+  font-family: var(--fuente-titulo);
+  font-size: 1.4rem;
+  color: var(--blanco-suave);
+  line-height: 1.4;
+}
+
+/* Tabla de respuestas en vivo */
+.tabla-respuestas-vivo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.fila-respuesta {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: var(--fondo-input);
+  border: 1px solid var(--borde-sutil);
+  border-radius: var(--radio-md);
+  animation: slideInLeft 0.3s ease;
+  transition: all var(--transicion-normal);
+}
+
+.fila-respuesta:hover {
+  border-color: var(--dorado-oscuro);
+  background: var(--dorado-brillo);
+}
+
+.fila-respuesta.es-ganadora {
+  border-color: var(--dorado);
+  background: rgba(201,168,76,0.1);
+  animation: brillar 2s ease-in-out infinite;
+}
+
+.respuesta-nickname {
+  font-weight: 700;
+  color: var(--blanco-suave);
+}
+
+.respuesta-contenido {
+  color: var(--texto-secundario);
+  font-size: 0.9rem;
+  grid-column: 1 / -1;
+  margin-top: 0.25rem;
+}
+
+.respuesta-hora {
+  font-size: 0.8rem;
+  color: var(--texto-tenue);
+  font-family: monospace;
+  white-space: nowrap;
+}
+
+.btn-seleccionar-ganador {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8rem;
+  background: var(--dorado-brillo);
+  border: 1px solid var(--dorado);
+  color: var(--dorado);
+  border-radius: var(--radio-sm);
+  cursor: pointer;
+  font-weight: 700;
+  transition: all var(--transicion-rapida);
+  white-space: nowrap;
+}
+
+.btn-seleccionar-ganador:hover {
+  background: var(--dorado);
+  color: #0A0A0F;
+}
+
+/* Panel puntajes */
+.panel-puntajes {
+  background: var(--fondo-card);
+  border: 1px solid var(--borde-sutil);
+  border-radius: var(--radio-lg);
+  padding: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.puntaje-fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0.5rem;
+  border-bottom: 1px solid rgba(42,42,64,0.5);
+}
+
+.puntaje-fila:last-child { border-bottom: none; }
+
+.puntaje-grupo {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 600;
+}
+
+.punto-color {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.puntaje-numero {
+  font-family: var(--fuente-titulo);
+  font-size: 1.3rem;
+  font-weight: 700;
+  background: var(--gradiente-dorado);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ──────────────────────────────────────────────────── 
+   RESULTADOS ADMIN — PODIO
+   ──────────────────────────────────────────────────── */
+.podio-contenedor {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0;
+  height: 280px;
+  margin: 2rem 0;
+}
+
+.podio-lugar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: 180px;
+  border-radius: var(--radio-lg) var(--radio-lg) 0 0;
+  padding: 1.5rem 1rem 1rem;
+  position: relative;
+  transition: all 0.5s ease;
+}
+
+.podio-lugar.primer-lugar {
+  height: 240px;
+  background: linear-gradient(180deg, rgba(218,165,32,0.3) 0%, rgba(218,165,32,0.1) 100%);
+  border-top: 3px solid #FFD700;
+  z-index: 3;
+}
+
+.podio-lugar.segundo-lugar {
+  height: 180px;
+  background: linear-gradient(180deg, rgba(192,192,192,0.3) 0%, rgba(192,192,192,0.1) 100%);
+  border-top: 3px solid #C0C0C0;
+  z-index: 2;
+}
+
+.podio-lugar.tercer-lugar {
+  height: 140px;
+  background: linear-gradient(180deg, rgba(205,127,50,0.3) 0%, rgba(205,127,50,0.1) 100%);
+  border-top: 3px solid #CD7F32;
+  z-index: 1;
+}
+
+.podio-medalla {
+  font-size: 2.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.podio-nombre {
+  font-family: var(--fuente-titulo);
+  font-weight: 700;
+  font-size: 1rem;
+  text-align: center;
+  margin-bottom: 0.25rem;
+}
+
+.podio-puntos {
+  font-size: 1.5rem;
+  font-weight: 700;
+  background: var(--gradiente-dorado);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Sección de castigos en resultados */
+.seccion-castigo {
+  background: linear-gradient(135deg, rgba(230,57,70,0.1) 0%, rgba(247,37,133,0.05) 100%);
+  border: 2px solid rgba(230,57,70,0.3);
+  border-radius: var(--radio-xl);
+  padding: 2rem;
+  margin-top: 2rem;
+}
+
+.grid-castigos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.card-castigo {
+  background: var(--fondo-card);
+  border: 2px solid var(--borde-sutil);
+  border-radius: var(--radio-lg);
+  padding: 1.25rem;
+  cursor: pointer;
+  transition: all var(--transicion-normal);
+  text-align: center;
+}
+
+.card-castigo:hover {
+  border-color: var(--error);
+  background: var(--error-suave);
+  transform: translateY(-3px);
+}
+
+.card-castigo.seleccionado {
+  border-color: var(--error);
+  background: var(--error-suave);
+  box-shadow: 0 0 20px rgba(230,57,70,0.3);
+}
+
+/* ──────────────────────────────────────────────────── 
+   GESTIÓN DE CASTIGOS (CRUD)
+   ──────────────────────────────────────────────────── */
+.lista-castigos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.item-castigo {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  background: var(--fondo-card);
+  border: 1px solid var(--borde-sutil);
+  border-radius: var(--radio-md);
+  transition: all var(--transicion-normal);
+}
+
+.item-castigo:hover {
+  border-color: var(--borde-sutil);
+  background: var(--fondo-card-hover);
+}
+
+.castigo-texto {
+  flex: 1;
+  color: var(--texto-primario);
+}
+
+.castigo-acciones {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* ──────────────────────────────────────────────────── 
+   CÓDIGO DE SALA
+   ──────────────────────────────────────────────────── */
+.codigo-sala-display {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 2rem;
+  background: var(--dorado-brillo);
+  border: 2px solid var(--dorado);
+  border-radius: var(--radio-lg);
+  font-family: 'Courier New', monospace;
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--dorado-claro);
+  letter-spacing: 0.2em;
+  animation: brillar 3s ease-in-out infinite;
+}
+
+/* ──────────────────────────────────────────────────── 
+   RESPONSIVE ADMIN
+   ──────────────────────────────────────────────────── */
+@media (max-width: 1024px) {
+  .sala-control-layout {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .panel-pregunta-admin,
+  .panel-respuestas-admin {
+    max-height: 60vh;
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-contenido {
+    padding: 1rem;
+  }
+
+  .grid-opciones {
+    grid-template-columns: 1fr;
+  }
+
+  .fila-respuesta {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+  }
+
+  .podio-contenedor {
+    height: 200px;
+  }
+
+  .podio-lugar { width: 110px; }
+  .podio-lugar.primer-lugar  { height: 170px; }
+  .podio-lugar.segundo-lugar { height: 130px; }
+  .podio-lugar.tercer-lugar  { height: 100px; }
+}

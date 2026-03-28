@@ -1,0 +1,97 @@
+<?php
+/**
+ * api/enviar_respuesta.php — Recibe respuesta enviada por un jugador
+ * Solo acepta POST con JSON
+ */
+require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/sesion.php';
+require_once __DIR__ . '/../includes/conexion.php';
+require_once __DIR__ . '/../includes/funciones.php';
+
+header('Content-Type: application/json; charset=utf-8');
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    respuestaJson(['exito' => false, 'mensaje' => 'Método no permitido'], 405);
+}
+
+// Leer JSON
+$json = file_get_contents('php://input');
+$data = json_decode($json, true);
+
+if (!$data) {
+    respuestaJson(['exito' => false, 'mensaje' => 'JSON inválido'], 400);
+}
+
+$jugadorId   = (int)($data['jugador_id'] ?? 0);
+$partidaId   = (int)($data['partida_id'] ?? 0);
+$preguntaId  = (int)($data['pregunta_id'] ?? 0);
+$opcionId    = $data['opcion_id'] ?? null;
+$contenido   = trim($data['contenido'] ?? '');
+$horaEnvio   = $data['hora_envio'] ?? date('Y-m-d H:i:s.v'); // usar v de PHP 7.3+ para milisegundos
+
+// Validar que el jugador tenga sesión en esta partida
+$sesion = obtenerSesionJugador();
+if (!$sesion || $sesion['jugador_id'] !== $jugadorId || $sesion['partida_id'] !== $partidaId) {
+    respuestaJson(['exito' => false, 'mensaje' => 'No autorizado'], 403);
+}
+
+$db = obtenerConexion();
+
+// Verificar estado de la partida y pregunta
+$stmtP = $db->prepare("SELECT estado FROM partidas WHERE id = ?");
+$stmtP->execute([$partidaId]);
+if ($stmtP->fetchColumn() !== 'en_juego') {
+    respuestaJson(['exito' => false, 'mensaje' => 'Juego no activo']);
+}
+
+$stmtPr = $db->prepare("SELECT estado, tipo FROM preguntas WHERE id = ? AND partida_id = ?");
+$stmtPr->execute([$preguntaId, $partidaId]);
+$preg = $stmtPr->fetch();
+
+if (!$preg || $preg['estado'] !== 'activa') {
+    respuestaJson(['exito' => false, 'mensaje' => 'Pregunta no está activa']);
+}
+
+// Verificar que no haya respondido ya
+$stmtRespExiste = $db->prepare("SELECT id FROM respuestas WHERE pregunta_id = ? AND jugador_id = ?");
+$stmtRespExiste->execute([$preguntaId, $jugadorId]);
+if ($stmtRespExiste->fetchColumn()) {
+    respuestaJson(['exito' => false, 'mensaje' => 'Ya enviaste tu respuesta']);
+}
+
+// Preparar el contenido a guardar
+$contenidoFinal = null;
+if ($preg['tipo'] === 'opcion_multiple') {
+    if (!$opcionId) {
+        respuestaJson(['exito' => false, 'mensaje' => 'Debe elegir una opción']);
+    }
+    $contenidoFinal = (string)$opcionId;
+} else {
+    // texto libre o imagen
+    if (empty($contenido)) {
+        respuestaJson(['exito' => false, 'mensaje' => 'La respuesta no puede estar vacía']);
+    }
+    $contenidoFinal = limpiarTexto($contenido);
+}
+
+// Guardar
+try {
+    $stmtIns = $db->prepare("
+        INSERT INTO respuestas (pregunta_id, jugador_id, grupo_id, contenido, hora_envio)
+        VALUES (?, ?, ?, ?, ?)
+    ");
+    $stmtIns->execute([
+        $preguntaId, 
+        $jugadorId, 
+        $sesion['grupo_id'], 
+        $contenidoFinal, 
+        $horaEnvio
+    ]);
+    
+    respuestaJson(['exito' => true, 'mensaje' => 'Respuesta registrada']);
+} catch (PDOException $e) {
+    if ($e->getCode() == 23000) { // Constraint violation
+        respuestaJson(['exito' => false, 'mensaje' => 'Error de integridad']);
+    }
+    respuestaJson(['exito' => false, 'mensaje' => 'Error de base de datos']);
+}

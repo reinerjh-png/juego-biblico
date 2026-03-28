@@ -1,0 +1,61 @@
+<?php
+/**
+ * config.php — Configuración central del sistema de Trivia Bíblica
+ * Contiene credenciales de base de datos y constantes globales.
+ */
+
+// ──────────────────────────────────────────────────────────────
+// CREDENCIALES DE BASE DE DATOS
+// Cambiar estas variables para InfinityFree u otro hosting
+// ──────────────────────────────────────────────────────────────
+define('DB_HOST',     'localhost');
+define('DB_NOMBRE',   'trivia_biblica');
+define('DB_USUARIO',  'root');
+define('DB_CLAVE',    '');          // En producción usar contraseña segura
+define('DB_CHARSET',  'utf8mb4');
+
+// ──────────────────────────────────────────────────────────────
+// CREDENCIALES DEL ADMINISTRADOR
+// Cambiar antes de desplegar en producción
+// ──────────────────────────────────────────────────────────────
+define('ADMIN_USUARIO', 'admin');
+// Hash generado con: password_hash('bibliasagrada2024', PASSWORD_DEFAULT)
+define('ADMIN_CLAVE_HASH', '$2y$10$pwWfRBbCDUAm.IV0/dcICeD96ylauBg55UtCfmCpx/i1xGYsb4oOm');
+// Contraseña por defecto: "bibliasagrada2024" — CAMBIAR EN PRODUCCIÓN
+
+// ──────────────────────────────────────────────────────────────
+// CONFIGURACIÓN GENERAL
+// ──────────────────────────────────────────────────────────────
+define('NOMBRE_APP',        '¿Cuánto Sabes de la Biblia?');
+define('VERSION_APP',       '1.0.0');
+define('RUTA_BASE',         '/juego-biblico/');
+define('RUTA_UPLOADS',      __DIR__ . '/../uploads/imagenes_preguntas/');
+define('URL_UPLOADS',       RUTA_BASE . 'uploads/imagenes_preguntas/');
+
+// Configuración de preguntas
+define('MIN_PREGUNTAS',     3);
+define('MAX_PREGUNTAS',     20);
+define('MIN_GRUPOS',        2);
+define('MAX_GRUPOS',        8);
+define('MAX_JUGADORES_GRUPO', 10);
+define('MAX_TAMANO_IMAGEN',   2 * 1024 * 1024); // 2MB
+define('EXTENSIONES_VALIDAS', ['jpg', 'jpeg', 'png', 'webp']);
+
+// Colores y nombres de grupos (en orden)
+define('COLORES_GRUPOS', [
+    ['nombre' => 'Rojo',     'hex' => '#E63946'],
+    ['nombre' => 'Azul',     'hex' => '#457B9D'],
+    ['nombre' => 'Verde',    'hex' => '#2D6A4F'],
+    ['nombre' => 'Amarillo', 'hex' => '#F4A261'],
+    ['nombre' => 'Morado',   'hex' => '#7B2D8B'],
+    ['nombre' => 'Naranja',  'hex' => '#E76F51'],
+    ['nombre' => 'Rosado',   'hex' => '#F72585'],
+    ['nombre' => 'Celeste',  'hex' => '#4CC9F0'],
+]);
+
+// Tiempo de polling en milisegundos (para referencia)
+define('POLLING_JUEGO_MS',   1500);
+define('POLLING_ESPERA_MS',  2000);
+
+// Zona horaria
+date_default_timezone_set('America/Guatemala');

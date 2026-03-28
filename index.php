@@ -1,0 +1,105 @@
+<?php
+/**
+ * index.php — Pantalla de bienvenida del sistema de Trivia Bíblica
+ * Punto de entrada para los jugadores.
+ */
+require_once __DIR__ . '/includes/config.php';
+require_once __DIR__ . '/includes/sesion.php';
+require_once __DIR__ . '/includes/conexion.php';
+require_once __DIR__ . '/includes/funciones.php';
+
+$error = '';
+
+// Procesar envío del código de sala
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $codigo = strtoupper(trim($_POST['codigo_sala'] ?? ''));
+    
+    if (empty($codigo)) {
+        $error = 'Por favor ingresa el código de sala.';
+    } else {
+        $partida = obtenerPartidaPorCodigo($codigo);
+        if (!$partida) {
+            $error = 'Código de sala no encontrado. Verifica e intenta nuevamente.';
+        } elseif ($partida['estado'] === 'finalizada' || $partida['estado'] === 'cancelada') {
+            $error = 'Esta partida ya ha finalizado. Solicita un nuevo código al administrador.';
+        } else {
+            // Guardar código en sesión y redirigir a unirse
+            $_SESSION['codigo_sala']  = $partida['codigo_sala'];
+            $_SESSION['partida_id']   = $partida['id'];
+            redirigir('jugador/unirse.php');
+        }
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= NOMBRE_APP ?></title>
+    <meta name="description" content="Sistema de trivia bíblica multijugador en tiempo real. ¡Pon a prueba tu conocimiento bíblico!">
+    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css">
+    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/jugador.css">
+</head>
+<body>
+    <!-- Enlace al panel del administrador (discreto) -->
+    <a href="<?= RUTA_BASE ?>admin/login.php" class="enlace-admin" title="Acceso al panel de administrador">
+        ⚙️ Admin
+    </a>
+
+    <main class="bienvenida-hero">
+        <div class="contenedor-angosto" style="text-align:center">
+            <!-- Cruz/Icono animado -->
+            <span class="Cruz-decorativa" role="img" aria-label="Cruz bíblica">✝️</span>
+
+            <!-- Título principal -->
+            <h1 class="logo-principal">
+                ¿Cuánto Sabes<br>de la Biblia?
+            </h1>
+
+            <p class="subtitulo-hero">
+                Ingresa el código de sala que te dio el administrador
+            </p>
+
+            <!-- Mensajes de error -->
+            <?php if ($error): ?>
+            <div class="alerta alerta-error animar-entrar" role="alert">
+                ⚠️ <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
+            </div>
+            <?php endif; ?>
+
+            <!-- Formulario de ingreso -->
+            <form method="POST" class="formulario-codigo">
+                <label for="codigo_sala" class="sr-only" style="display:none">Código de sala</label>
+                <input 
+                    type="text" 
+                    id="codigo_sala"
+                    name="codigo_sala" 
+                    class="input-codigo"
+                    placeholder="BIB-XXXX"
+                    maxlength="8"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                    value="<?= htmlspecialchars($_POST['codigo_sala'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                    required
+                >
+                <button type="submit" class="btn btn-dorado btn-bloque btn-grande">
+                    🎮 Unirme al Juego
+                </button>
+            </form>
+
+            <p style="margin-top:2rem; font-size:0.85rem; color:var(--texto-tenue)">
+                Desarrollado para comunidades de fe · <?= date('Y') ?>
+            </p>
+        </div>
+    </main>
+
+    <script>
+    // Auto-formatear el código a mayúsculas mientras se escribe
+    document.getElementById('codigo_sala').addEventListener('input', function () {
+        this.value = this.value.toUpperCase();
+    });
+    </script>
+</body>
+</html>
