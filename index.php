@@ -36,7 +36,7 @@ if (!empty($_GET['codigo_sala']) || isset($_GET['codigo_sala'])) {
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title><?= NOMBRE_APP ?></title>
     <meta name="description"
         content="Sistema de trivia bíblica multijugador en tiempo real. ¡Pon a prueba tu conocimiento bíblico!">
@@ -54,7 +54,7 @@ if (!empty($_GET['codigo_sala']) || isset($_GET['codigo_sala'])) {
         <div class="contenedor-angosto" style="text-align:center">
             <!-- Cruz/Icono animado -->
             <img src="<?= RUTA_BASE ?>assets/logo.png" alt="Logo ¿Cuánto Sabes de la Biblia?" class="Cruz-decorativa"
-                style="width:200px;height:auto;filter:drop-shadow(0 0 18px rgba(201,168,76,0.55));">
+                style="width:clamp(180px, 25vw, 200px);height:auto;filter:drop-shadow(0 0 18px rgba(201,168,76,0.55));">
 
             <!-- Título principal -->
             <h1 class="logo-principal">
@@ -76,16 +76,30 @@ if (!empty($_GET['codigo_sala']) || isset($_GET['codigo_sala'])) {
             <form method="GET" action="index.php" class="formulario-codigo">
                 <label for="codigo_sala" class="sr-only" style="display:none">Código de sala</label>
                 <input type="text" id="codigo_sala" name="codigo_sala" class="input-codigo" placeholder="BIB-XXXX"
-                    maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"
-                    value="<?= htmlspecialchars($_GET['codigo_sala'] ?? '', ENT_QUOTES, 'UTF-8') ?>" required>
+                    maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text"
+                    enterkeyhint="go" value="<?= htmlspecialchars($_GET['codigo_sala'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                    required>
                 <button type="submit" class="btn btn-dorado btn-bloque btn-grande">
                     🎮 Unirme al Juego
                 </button>
             </form>
 
-            <p style="margin-top:2rem; font-size:0.85rem; color:var(--texto-tenue)">
-                Desarrollado <strong>Reiner Jimenez</strong> para casa de Dios TM · <?= date('Y') ?>
-            </p>
+            <!-- Footer -->
+            <footer style="margin-top:2.5rem;padding-top:1.5rem;border-top:1px solid rgba(201,168,76,0.15);width:100%">
+                <p
+                    style="font-style:italic;font-size:0.82rem;color:var(--dorado-oscuro);margin-bottom:0.85rem;line-height:1.5;padding:0 0.5rem">
+                    📖 <em>"Lámpara es a mis pies tu palabra, y lumbrera a mi camino."</em>
+                    <span style="display:block;font-size:0.75rem;margin-top:0.2rem;color:var(--texto-tenue)">Salmos
+                        119:105</span>
+                </p>
+                <p
+                    style="font-size:0.78rem;color:var(--texto-tenue);display:flex;align-items:center;justify-content:center;gap:0.5rem;flex-wrap:wrap">
+                    <span>Desarrollado por <strong style="color:var(--texto-secundario)">Reiner Jiménez</strong></span>
+                    <span style="color:var(--borde-sutil)">.</span>
+                    <span style="color:var(--dorado-oscuro)">Casa de Dios TM</span>
+                    <span><?= date('Y') ?></span>
+                </p>
+            </footer>
         </div>
     </main>
 

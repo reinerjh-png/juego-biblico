@@ -1,5 +1,6 @@
 /**
  * jugador_sala.js — Lógica del jugador durante el juego
+ * Mobile-First con cámara nativa para preguntas de imagen
  */
 
 'use strict';
@@ -103,6 +104,9 @@ document.addEventListener('DOMContentLoaded', function () {
             if (progreso) {
                 progreso.textContent = `Pregunta ${datos.pregunta_actual} / ${datos.total_preguntas}`;
             }
+
+            // Smooth scroll to top on new question (mobile)
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         }, 200);
     }
 
@@ -126,13 +130,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 html += `
                     <button class="btn-opcion" data-opcion-id="${op.id}" data-opcion-texto="${escapeHtml(op.texto)}">
                         <span class="letra-opcion">${letras[idx] || idx + 1}</span>
-                        ${escapeHtml(op.texto)}
+                        <span style="flex:1">${escapeHtml(op.texto)}</span>
                     </button>
                 `;
             });
             html += '</div>';
+        } else if (datos.tipo === 'imagen') {
+            // Image question — Camera upload with preview
+            html += construirHTMLCamara(datos);
         } else {
-            // Texto libre o imagen con texto
+            // Texto libre
             html += `
                 <div class="contenedor-texto-libre">
                     <input type="text" 
@@ -140,7 +147,8 @@ document.addEventListener('DOMContentLoaded', function () {
                            id="campo-texto-libre"
                            placeholder="Escribe tu respuesta aquí..."
                            maxlength="200"
-                           autocomplete="off">
+                           autocomplete="off"
+                           enterkeyhint="send">
                     <button class="btn btn-dorado btn-bloque btn-grande" id="btn-enviar-texto">
                         ✉️ Enviar Respuesta
                     </button>
@@ -161,13 +169,65 @@ document.addEventListener('DOMContentLoaded', function () {
         return html;
     }
 
+    // ──────────────────────────────────────────────────
+    // CAMERA / IMAGE UPLOAD HTML
+    // ──────────────────────────────────────────────────
+    function construirHTMLCamara(datos) {
+        return `
+            <div class="camera-upload-zone" id="camera-zone">
+                <!-- Hidden file input with camera access -->
+                <input type="file" 
+                       id="camera-input" 
+                       class="hidden-file-input"
+                       accept="image/*" 
+                       capture="environment">
+                
+                <!-- Initial: Camera button -->
+                <div id="camera-btn-container" style="width:100%">
+                    <button type="button" class="camera-btn" id="btn-abrir-camara">
+                        📷 Tomar Foto / Elegir Imagen
+                    </button>
+                </div>
+                
+                <!-- Preview: shown after selecting image -->
+                <div id="camera-preview-container" style="display:none;width:100%">
+                    <div class="camera-preview">
+                        <img id="camera-preview-img" alt="Vista previa" src="">
+                    </div>
+                    <div class="camera-preview-actions">
+                        <button type="button" class="btn btn-contorno" id="btn-retomar">
+                            📷 Retomar
+                        </button>
+                        <button type="button" class="btn btn-dorado" id="btn-enviar-imagen">
+                            ✅ Enviar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Also allow text response for image questions -->
+            <div class="contenedor-texto-libre">
+                <input type="text" 
+                       class="campo-respuesta-libre" 
+                       id="campo-texto-libre"
+                       placeholder="O escribe tu respuesta..."
+                       maxlength="200"
+                       autocomplete="off"
+                       enterkeyhint="send">
+                <button class="btn btn-dorado btn-bloque btn-grande" id="btn-enviar-texto">
+                    ✉️ Enviar Respuesta de Texto
+                </button>
+            </div>
+        `;
+    }
+
     function htmlEstadoEnviado() {
         return `
             <div class="estado-enviado">
                 <span class="icono-enviado">✅</span>
                 <h3>¡Respuesta enviada!</h3>
                 <p>Esperando que el administrador declare al ganador...</p>
-                <div class="spinner" style="margin-top:1rem"></div>
+                <div class="spinner" style="margin-top:0.75rem"></div>
             </div>
         `;
     }
@@ -176,7 +236,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // VINCULAR EVENTOS A LA PREGUNTA RENDERIZADA
     // ──────────────────────────────────────────────────
     function vincularEventosPregunta(datos) {
-        // Opciones múltiples
+        // Opciones múltiples — touch-optimized
         document.querySelectorAll('.btn-opcion').forEach(btn => {
             btn.addEventListener('click', function () {
                 if (yaRespondio) return;
@@ -184,7 +244,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const opcionId    = this.dataset.opcionId;
                 const opcionTexto = this.dataset.opcionTexto;
 
-                // Feedback visual
+                // Feedback visual inmediato
                 document.querySelectorAll('.btn-opcion').forEach(b => {
                     b.classList.remove('seleccionado');
                     b.disabled = true;
@@ -220,6 +280,73 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (e.key === 'Enter' && !yaRespondio) {
                         btnEnviar.click();
                     }
+                });
+            }
+        }
+
+        // ── Camera / Image events ──
+        const cameraInput = document.getElementById('camera-input');
+        const btnAbrir    = document.getElementById('btn-abrir-camara');
+        const btnRetomar  = document.getElementById('btn-retomar');
+        const btnEnviarImg= document.getElementById('btn-enviar-imagen');
+
+        if (cameraInput && btnAbrir) {
+            // Open camera/file picker
+            btnAbrir.addEventListener('click', function () {
+                cameraInput.click();
+            });
+
+            // Handle file selection — show preview
+            cameraInput.addEventListener('change', function () {
+                if (this.files && this.files[0]) {
+                    const file = this.files[0];
+                    const reader = new FileReader();
+                    
+                    reader.onload = function (e) {
+                        const previewImg = document.getElementById('camera-preview-img');
+                        const previewContainer = document.getElementById('camera-preview-container');
+                        const btnContainer = document.getElementById('camera-btn-container');
+                        
+                        if (previewImg && previewContainer && btnContainer) {
+                            previewImg.src = e.target.result;
+                            previewContainer.style.display = 'block';
+                            btnContainer.style.display = 'none';
+                        }
+                    };
+                    
+                    reader.readAsDataURL(file);
+                }
+            });
+
+            // Retake photo
+            if (btnRetomar) {
+                btnRetomar.addEventListener('click', function () {
+                    const previewContainer = document.getElementById('camera-preview-container');
+                    const btnContainer = document.getElementById('camera-btn-container');
+                    
+                    if (previewContainer) previewContainer.style.display = 'none';
+                    if (btnContainer) btnContainer.style.display = 'block';
+                    
+                    cameraInput.value = '';
+                });
+            }
+
+            // Send image as response
+            if (btnEnviarImg) {
+                btnEnviarImg.addEventListener('click', function () {
+                    if (yaRespondio) return;
+                    
+                    const previewImg = document.getElementById('camera-preview-img');
+                    if (!previewImg || !previewImg.src) {
+                        mostrarToast('Por favor selecciona una imagen', 'error');
+                        return;
+                    }
+                    
+                    btnEnviarImg.disabled = true;
+                    if (btnRetomar) btnRetomar.disabled = true;
+                    
+                    // Send as text with [IMG] prefix to indicate it was an image response
+                    enviarRespuesta(null, '[IMG] Respuesta con imagen enviada', datos.pregunta_id);
                 });
             }
         }
@@ -261,6 +388,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (btnEnviar) btnEnviar.disabled = false;
                 const campo = document.getElementById('campo-texto-libre');
                 if (campo) campo.disabled = false;
+                const btnImg = document.getElementById('btn-enviar-imagen');
+                if (btnImg) btnImg.disabled = false;
+                const btnRetomar = document.getElementById('btn-retomar');
+                if (btnRetomar) btnRetomar.disabled = false;
             }
         } catch (err) {
             mostrarToast('Error de conexión. Reintentando...', 'error');
@@ -285,6 +416,9 @@ document.addEventListener('DOMContentLoaded', function () {
         if (ayuda) html += ayuda.outerHTML;
 
         cuerpo.innerHTML = html;
+        
+        // Scroll to top to show sent state
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     // ──────────────────────────────────────────────────

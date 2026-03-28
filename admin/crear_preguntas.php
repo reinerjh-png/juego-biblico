@@ -196,52 +196,69 @@ unset($preg);
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Crear Preguntas — <?= NOMBRE_APP ?></title>
-    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css">
-    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/admin.css">
+    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css?v=<?= VERSION_APP ?>">
+    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/admin.css?v=<?= VERSION_APP ?>">
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
 </head>
 <body class="pagina-admin">
 <header class="admin-topbar">
     <div class="admin-topbar-logo">
-        <img src="<?= RUTA_BASE ?>assets/logo.png" alt="Logo" class="icono" style="width:48px;height:auto;filter:drop-shadow(0 0 8px rgba(201,168,76,0.5));">
-        Preguntas · Sala <strong style="color:var(--dorado)"><?= htmlspecialchars($partida['codigo_sala']) ?></strong>
+        <img src="<?= RUTA_BASE ?>assets/logo.png" alt="Logo" class="icono" style="width:36px;height:auto;filter:drop-shadow(0 0 8px rgba(201,168,76,0.5));">
+        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+            Preguntas · <strong style="color:var(--dorado)"><?= htmlspecialchars($partida['codigo_sala']) ?></strong>
+        </span>
     </div>
     <nav class="admin-topbar-acciones">
         <a href="<?= RUTA_BASE ?>admin/dashboard.php">← Dashboard</a>
         <?php if (count($preguntas) >= MIN_PREGUNTAS): ?>
-        <a href="<?= RUTA_BASE ?>admin/sala_control.php?partida_id=<?= $partidaId ?>" class="btn btn-dorado" style="padding:0.4rem 1rem;font-size:0.9rem">
+        <a href="<?= RUTA_BASE ?>admin/sala_control.php?partida_id=<?= $partidaId ?>" class="btn btn-dorado" style="padding:0.4rem 0.85rem;font-size:0.85rem">
             ▶️ Iniciar Juego
         </a>
         <?php endif; ?>
     </nav>
 </header>
 
-<main class="admin-contenido" style="display:grid;grid-template-columns:1fr 420px;gap:1.5rem;align-items:start">
+<!-- Mobile Tabs (hidden on desktop) -->
+<div class="mobile-tabs" id="mobile-tabs">
+    <button class="mobile-tab active" data-tab="lista" onclick="switchTab('lista')">
+        📋 Preguntas (<?= count($preguntas) ?>)
+    </button>
+    <button class="mobile-tab" data-tab="formulario" onclick="switchTab('formulario')">
+        ➕ Agregar
+    </button>
+</div>
+
+<main class="admin-contenido preguntas-layout">
 
 <!-- Panel izquierdo: Lista de preguntas -->
-<section>
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
-        <h2 style="margin:0;font-size:1.3rem">
+<section class="preguntas-panel-lista active" id="panel-lista">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.85rem">
+        <h2 style="margin:0;font-size:1.15rem">
             📋 Preguntas (<?= count($preguntas) ?>)
         </h2>
-        <span style="font-size:0.85rem;color:var(--texto-secundario)">
+        <span style="font-size:0.8rem;color:var(--texto-secundario)">
             Arrastra para reordenar
         </span>
     </div>
 
     <?php if ($mensaje): ?>
-    <div class="alerta alerta-exito" style="margin-bottom:1rem">
+    <div class="alerta alerta-exito" style="margin-bottom:0.85rem">
         <?= htmlspecialchars($mensaje) ?>
     </div>
     <?php endif; ?>
 
     <?php if (empty($preguntas)): ?>
-    <div class="tarjeta" style="text-align:center;padding:3rem">
-        <span style="font-size:3rem;display:block;margin-bottom:1rem">📝</span>
-        <p>Agrega la primera pregunta desde el formulario de la derecha.</p>
+    <div class="tarjeta" style="text-align:center;padding:2rem 1rem">
+        <span style="font-size:2.5rem;display:block;margin-bottom:0.75rem">📝</span>
+        <p>Agrega la primera pregunta desde el formulario.</p>
         <p style="font-size:0.85rem;margin-top:0.5rem">Mínimo <?= MIN_PREGUNTAS ?> preguntas para poder iniciar.</p>
+        <!-- Mobile: button to switch to form tab -->
+        <button class="btn btn-dorado" style="margin-top:1rem;display:none" id="btn-ir-formulario" 
+                onclick="switchTab('formulario')">
+            ➕ Agregar Pregunta
+        </button>
     </div>
     <?php else: ?>
     <div id="lista-preguntas">
@@ -255,7 +272,7 @@ unset($preg);
                 </span>
                 <div style="flex:1"></div>
                 <button type="button" class="btn btn-contorno" 
-                        style="padding:0.25rem 0.5rem;font-size:0.8rem;margin-right:0.25rem"
+                        style="padding:0.3rem 0.5rem;font-size:0.8rem;min-height:36px;margin-right:0.25rem"
                         onclick="cargarEdicion(this)"
                         data-json="<?= htmlspecialchars(json_encode($preg), ENT_QUOTES, 'UTF-8') ?>">
                     ✏️
@@ -263,18 +280,18 @@ unset($preg);
                 <form method="POST" style="display:inline" onsubmit="return confirm('¿Eliminar esta pregunta?')">
                     <input type="hidden" name="accion" value="eliminar_pregunta">
                     <input type="hidden" name="pregunta_id" value="<?= $preg['id'] ?>">
-                    <button type="submit" class="btn" style="padding:0.25rem 0.5rem;font-size:0.8rem;background:var(--error-suave);color:var(--error);border:1px solid rgba(230,57,70,0.3)">🗑️</button>
+                    <button type="submit" class="btn" style="padding:0.3rem 0.5rem;font-size:0.8rem;min-height:36px;background:var(--error-suave);color:var(--error);border:1px solid rgba(230,57,70,0.3)">🗑️</button>
                 </form>
             </div>
 
-            <p style="color:var(--blanco-suave);font-weight:600;line-height:1.4;margin-bottom:0.5rem">
+            <p style="color:var(--blanco-suave);font-weight:600;line-height:1.4;margin-bottom:0.35rem;font-size:0.95rem">
                 <?= htmlspecialchars($preg['enunciado']) ?>
             </p>
 
             <?php if ($preg['tipo'] === 'opcion_multiple' && !empty($preg['opciones'])): ?>
-            <ul class="opciones-admin-lista" style="list-style:none;display:flex;flex-direction:column;gap:0.35rem;margin-top:0.5rem">
+            <ul class="opciones-admin-lista">
                 <?php foreach ($preg['opciones'] as $op): ?>
-                <li style="font-size:0.85rem;color:<?= $op['es_correcta'] ? 'var(--exito)' : 'var(--texto-secundario)' ?>;padding:0.25rem 0.5rem;background:rgba(255,255,255,0.03);border-radius:4px">
+                <li style="color:<?= $op['es_correcta'] ? 'var(--exito)' : 'var(--texto-secundario)' ?>">
                     <?= $op['es_correcta'] ? '✓ ' : '○ ' ?>
                     <?= htmlspecialchars($op['texto']) ?>
                 </li>
@@ -283,7 +300,7 @@ unset($preg);
             <?php endif; ?>
 
             <?php if ($preg['resena_biblica']): ?>
-            <p style="font-size:0.8rem;color:var(--dorado);margin-top:0.5rem">📖 Reseña bíblica disponible</p>
+            <p style="font-size:0.8rem;color:var(--dorado);margin-top:0.35rem">📖 Reseña bíblica disponible</p>
             <?php endif; ?>
         </div>
         <?php endforeach; ?>
@@ -291,23 +308,23 @@ unset($preg);
     <?php endif; ?>
 
     <?php if (count($preguntas) >= MIN_PREGUNTAS): ?>
-    <div style="margin-top:1.5rem;text-align:center">
+    <div style="margin-top:1.25rem;text-align:center">
         <a href="<?= RUTA_BASE ?>admin/sala_control.php?partida_id=<?= $partidaId ?>" 
            class="btn btn-dorado btn-grande btn-bloque">
             ▶️ Todo listo — Iniciar el Juego
         </a>
     </div>
     <?php else: ?>
-    <div class="alerta alerta-info" style="margin-top:1rem">
+    <div class="alerta alerta-info" style="margin-top:0.85rem;font-size:0.9rem">
         ℹ️ Necesitas al menos <?= MIN_PREGUNTAS ?> preguntas para iniciar. Faltan <?= MAX(0, MIN_PREGUNTAS - count($preguntas)) ?> más.
     </div>
     <?php endif; ?>
 </section>
 
 <!-- Panel derecho: Formulario nueva pregunta -->
-<aside>
+<aside class="preguntas-panel-formulario" id="panel-formulario">
     <div class="tarjeta" style="position:sticky;top:80px">
-        <h3 style="margin-bottom:1.25rem;font-size:1.1rem">➕ Agregar Pregunta</h3>
+        <h3 style="margin-bottom:1rem;font-size:1.05rem">➕ Agregar Pregunta</h3>
 
         <?php if ($error): ?>
         <div class="alerta alerta-error"><?= htmlspecialchars($error) ?></div>
@@ -342,16 +359,21 @@ unset($preg);
             <!-- Sección imagen (solo para tipo imagen) -->
             <div id="seccion-imagen" style="display:none" class="grupo-campo">
                 <label class="etiqueta" for="imagen_pregunta">Imagen de la pregunta</label>
-                <input type="file" name="imagen_pregunta" id="imagen_pregunta" 
-                       class="campo-texto" 
-                       accept=".jpg,.jpeg,.png,.webp"
-                       style="padding:0.5rem">
-                <small style="color:var(--texto-tenue)">JPG/PNG/WebP · Máx 2MB</small>
+                <div class="admin-image-upload">
+                    <input type="file" name="imagen_pregunta" id="imagen_pregunta" 
+                           class="campo-texto" 
+                           accept="image/*"
+                           capture="environment"
+                           style="padding:0.5rem"
+                           onchange="previewAdminImage(this)">
+                    <small style="color:var(--texto-tenue);font-size:0.8rem">📷 Tomar foto o elegir archivo · JPG/PNG/WebP · Máx 2MB</small>
+                    <img id="admin-img-preview" class="admin-image-preview" alt="Vista previa" src="">
+                </div>
             </div>
 
             <!-- Opciones múltiples -->
             <div id="seccion-opciones">
-                <label class="etiqueta" style="margin-bottom:0.75rem">Opciones (marca la correcta)</label>
+                <label class="etiqueta" style="margin-bottom:0.65rem">Opciones (marca la correcta)</label>
                 <div id="lista-opciones-form">
                     <?php for ($i = 0; $i < 4; $i++): 
                         $letras = ['A', 'B', 'C', 'D'];
@@ -360,14 +382,14 @@ unset($preg);
                         <input type="radio" name="opcion_correcta" value="<?= $i ?>" 
                                id="opcion_radio_<?= $i ?>"
                                <?= $i === 0 ? 'checked' : '' ?>
-                               style="accent-color:var(--exito);width:18px;height:18px;cursor:pointer">
+                               style="accent-color:var(--exito);width:20px;height:20px;cursor:pointer">
                         <label for="opcion_radio_<?= $i ?>" 
-                               style="font-weight:700;color:var(--dorado);min-width:20px;cursor:pointer">
+                               style="font-weight:700;color:var(--dorado);min-width:22px;cursor:pointer;font-size:0.9rem">
                             <?= $letras[$i] ?>)
                         </label>
                         <input type="text" 
                                name="opciones[<?= $i ?>]" 
-                               class="campo-texto" style="padding:0.5rem"
+                               class="campo-texto" style="padding:0.6rem 0.75rem"
                                placeholder="Opción <?= $letras[$i] ?>">
                     </div>
                     <?php endfor; ?>
@@ -389,11 +411,11 @@ unset($preg);
                     name="resena_biblica" 
                     id="resena_biblica" 
                     class="campo-area"
-                    placeholder="Génesis 5:27 — Contexto o versículo de referencia..."
+                    placeholder="Génesis 5:27 — Contexto o versículo..."
                     rows="2"></textarea>
             </div>
 
-            <div style="display:flex;gap:0.5rem;margin-top:1rem">
+            <div style="display:flex;gap:0.5rem;margin-top:0.85rem">
                 <button type="submit" id="btn_submit_guardar" class="btn btn-dorado btn-bloque">
                     ✅ Agregar Pregunta
                 </button>
@@ -403,10 +425,54 @@ unset($preg);
             </div>
         </form>
     </div>
+    
+    <!-- Mobile: back to list button -->
+    <div style="margin-top:1rem;display:none" id="btn-volver-lista-container">
+        <button class="btn btn-contorno btn-bloque" onclick="switchTab('lista')">
+            ← Ver Lista de Preguntas
+        </button>
+    </div>
 </aside>
 </main>
 
 <script>
+// ── Mobile Tabs ──
+function switchTab(tab) {
+    const listaPanel = document.getElementById('panel-lista');
+    const formPanel  = document.getElementById('panel-formulario');
+    const tabs = document.querySelectorAll('.mobile-tab');
+    
+    tabs.forEach(t => t.classList.remove('active'));
+    
+    if (tab === 'lista') {
+        listaPanel.classList.add('active');
+        formPanel.classList.remove('active');
+        tabs[0].classList.add('active');
+    } else {
+        listaPanel.classList.remove('active');
+        formPanel.classList.add('active');
+        tabs[1].classList.add('active');
+        // Scroll to top of form
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+}
+
+// Show mobile-only elements
+if (window.innerWidth <= 768) {
+    const btnIr = document.getElementById('btn-ir-formulario');
+    if (btnIr) btnIr.style.display = 'inline-flex';
+    const btnVolver = document.getElementById('btn-volver-lista-container');
+    if (btnVolver) btnVolver.style.display = 'block';
+    
+    // On desktop, show both panels by default
+} else {
+    const listaPanel = document.getElementById('panel-lista');
+    const formPanel  = document.getElementById('panel-formulario');
+    if (listaPanel) listaPanel.classList.add('active');
+    if (formPanel) formPanel.classList.add('active');
+}
+
+// ── Question type switching ──
 function cambiarTipo(tipo) {
     const secOpciones  = document.getElementById('seccion-opciones');
     const secRespuesta = document.getElementById('seccion-respuesta');
@@ -425,6 +491,20 @@ function cambiarTipo(tipo) {
 // Inicializar
 cambiarTipo('opcion_multiple');
 
+// ── Image preview for admin ──
+function previewAdminImage(input) {
+    const preview = document.getElementById('admin-img-preview');
+    if (input.files && input.files[0] && preview) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            preview.src = e.target.result;
+            preview.classList.add('visible');
+        };
+        reader.readAsDataURL(input.files[0]);
+    }
+}
+
+// ── Edit question ──
 function cargarEdicion(btn) {
     const data = JSON.parse(btn.getAttribute('data-json'));
     document.getElementById('form_accion').value = 'editar_pregunta';
@@ -450,6 +530,11 @@ function cargarEdicion(btn) {
     document.getElementById('btn_submit_guardar').innerHTML = '💾 Guardar Cambios';
     document.getElementById('btn_cancelar_edicion').style.display = 'block';
     
+    // On mobile, switch to form tab
+    if (window.innerWidth <= 768) {
+        switchTab('formulario');
+    }
+    
     document.getElementById('form-pregunta').scrollIntoView({behavior: 'smooth'});
 }
 
@@ -459,6 +544,14 @@ function cancelarEdicion() {
     document.getElementById('pregunta_id_editar').value = '';
     document.getElementById('btn_submit_guardar').innerHTML = '✅ Agregar Pregunta';
     document.getElementById('btn_cancelar_edicion').style.display = 'none';
+    
+    // Reset image preview
+    const preview = document.getElementById('admin-img-preview');
+    if (preview) {
+        preview.src = '';
+        preview.classList.remove('visible');
+    }
+    
     cambiarTipo('opcion_multiple');
 }
 

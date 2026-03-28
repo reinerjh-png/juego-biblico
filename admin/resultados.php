@@ -65,7 +65,7 @@ $castigoAsignado = $stmtCaExiste->fetch();
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Resultados Finales — <?= NOMBRE_APP ?></title>
     <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css">
     <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/admin.css">

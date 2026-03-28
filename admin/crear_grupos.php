@@ -55,7 +55,7 @@ $coloresDisponibles = COLORES_GRUPOS;
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Crear Grupos — <?= NOMBRE_APP ?></title>
     <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css">
     <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/admin.css">
@@ -63,8 +63,8 @@ $coloresDisponibles = COLORES_GRUPOS;
 <body class="pagina-admin">
 <header class="admin-topbar">
     <div class="admin-topbar-logo">
-        <img src="<?= RUTA_BASE ?>assets/logo.png" alt="Logo" class="icono" style="width:48px;height:auto;filter:drop-shadow(0 0 8px rgba(201,168,76,0.5));">
-        <?= NOMBRE_APP ?> · Admin
+        <img src="<?= RUTA_BASE ?>assets/logo.png" alt="Logo" class="icono" style="width:36px;height:auto;filter:drop-shadow(0 0 8px rgba(201,168,76,0.5));">
+        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><?= NOMBRE_APP ?> · Admin</span>
     </div>
     <nav class="admin-topbar-acciones">
         <a href="<?= RUTA_BASE ?>admin/dashboard.php">← Dashboard</a>
@@ -85,9 +85,9 @@ $coloresDisponibles = COLORES_GRUPOS;
             <h2 style="font-size:1.2rem;margin-bottom:1rem">¿Cuántos equipos participarán?</h2>
             <div style="display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap">
                 <div style="display:flex;align-items:center;gap:0.75rem">
-                    <button type="button" id="btn-menos" class="btn btn-contorno" style="width:42px;height:42px;padding:0;font-size:1.3rem;flex-shrink:0" aria-label="Reducir grupos">−</button>
-                    <span id="display-cantidad" style="font-family:var(--fuente-titulo);font-size:2.5rem;color:var(--dorado-claro);min-width:2rem;text-align:center">2</span>
-                    <button type="button" id="btn-mas" class="btn btn-contorno" style="width:42px;height:42px;padding:0;font-size:1.3rem;flex-shrink:0" aria-label="Agregar grupos">+</button>
+                    <button type="button" id="btn-menos" class="btn btn-contorno" style="width:48px;height:48px;padding:0;font-size:1.3rem;flex-shrink:0" aria-label="Reducir grupos">−</button>
+                    <span id="display-cantidad" style="font-family:var(--fuente-titulo);font-size:2.5rem;color:var(--dorado-claro);min-width:2.5rem;text-align:center">2</span>
+                    <button type="button" id="btn-mas" class="btn btn-contorno" style="width:48px;height:48px;padding:0;font-size:1.3rem;flex-shrink:0" aria-label="Agregar grupos">+</button>
                 </div>
                 <p style="color:var(--texto-secundario)">equipos (mínimo <?= MIN_GRUPOS ?>, máximo <?= MAX_GRUPOS ?>)</p>
             </div>
@@ -108,11 +108,11 @@ $coloresDisponibles = COLORES_GRUPOS;
             </div>
         </div>
 
-        <div style="display:flex;gap:1rem;justify-content:flex-end;margin-top:1.5rem">
-            <a href="<?= RUTA_BASE ?>admin/dashboard.php" class="btn btn-contorno">Cancelar</a>
-            <button type="submit" class="btn btn-dorado btn-grande">
+        <div style="display:flex;gap:0.75rem;flex-direction:column;margin-top:1.5rem">
+            <button type="submit" class="btn btn-dorado btn-grande btn-bloque">
                 Crear Partida y Configurar Preguntas →
             </button>
+            <a href="<?= RUTA_BASE ?>admin/dashboard.php" class="btn btn-contorno btn-bloque"  style="text-align:center">Cancelar</a>
         </div>
     </form>
 </main>

@@ -121,19 +121,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Unirse al Juego — <?= NOMBRE_APP ?></title>
-    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css">
-    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/jugador.css">
+    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css?v=<?= VERSION_APP ?>">
+    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/jugador.css?v=<?= VERSION_APP ?>">
 </head>
 <body>
 
 <main class="pagina-unirse">
-    <!-- Encabezado -->
-    <div style="text-align:center;margin-bottom:2rem">
-        <a href="<?= RUTA_BASE ?>index.php" style="display:inline-block;margin-bottom:1rem;font-size:0.85rem;color:var(--texto-tenue)">← Cambiar código</a>
-        <h1 class="logo-titulo">Unirse al Juego</h1>
-        <p style="color:var(--texto-secundario);margin-top:0.5rem">
+    <!-- Encabezado compacto -->
+    <div style="text-align:center;margin-bottom:1.5rem">
+        <a href="<?= RUTA_BASE ?>index.php" 
+           style="display:inline-flex;align-items:center;gap:0.35rem;margin-bottom:0.75rem;font-size:0.85rem;color:var(--texto-tenue);min-height:44px">
+            ← Cambiar código
+        </a>
+        <h1 class="logo-titulo" style="font-size:clamp(1.3rem, 5vw, 2rem)">Unirse al Juego</h1>
+        <p style="color:var(--texto-secundario);margin-top:0.35rem;font-size:0.95rem">
             Sala: <strong style="color:var(--dorado)"><?= htmlspecialchars($codigoSala) ?></strong>
         </p>
     </div>
@@ -144,29 +147,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <form method="POST" id="form-unirse">
         <!-- Nickname -->
-        <div class="tarjeta" style="margin-bottom:1.5rem">
+        <div class="tarjeta" style="margin-bottom:1.25rem">
             <div class="grupo-campo" style="margin:0">
-                <label for="nickname" class="etiqueta">Tu nombre de jugador (Nickname)</label>
+                <label for="nickname" class="etiqueta">Tu nombre de jugador</label>
                 <input 
                     type="text" 
                     id="nickname" 
                     name="nickname" 
                     class="campo-texto"
-                    style="font-size:1.1rem;text-align:center"
+                    style="font-size:16px;text-align:center;min-height:var(--touch-lg)"
                     placeholder="Ej: ReyDavid22"
                     maxlength="20"
                     value="<?= htmlspecialchars($_POST['nickname'] ?? '') ?>"
                     required
                     autocomplete="off"
+                    enterkeyhint="next"
                 >
-                <small style="color:var(--texto-tenue);display:block;margin-top:0.35rem;text-align:center">
-                    Máximo 20 caracteres · Debe ser único en esta sala
+                <small style="color:var(--texto-tenue);display:block;margin-top:0.35rem;text-align:center;font-size:0.8rem">
+                    Máximo 20 caracteres · Único en esta sala
                 </small>
             </div>
         </div>
 
         <!-- Selección de equipo -->
-        <h2 style="font-size:1.2rem;margin-bottom:1rem;text-align:center">Elige tu equipo</h2>
+        <h2 style="font-size:1.1rem;margin-bottom:0.85rem;text-align:center">Elige tu equipo</h2>
 
         <div class="grid-grupos">
             <?php foreach ($grupos as $grupo): 
@@ -175,11 +179,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $selected = isset($_POST['grupo_id']) && (int)$_POST['grupo_id'] === (int)$grupo['id'];
             ?>
             <label 
-                class="tarjeta-grupo <?= $lleno ? 'bloqueado' : '' ?>"
+                class="tarjeta-grupo <?= $lleno ? 'bloqueado' : '' ?> <?= $selected ? 'seleccionado-visual' : '' ?>"
                 style="border-color:<?= $lleno ? '#444' : htmlspecialchars($grupo['color_hex']) ?>;
-                       box-shadow:<?= $lleno ? 'none' : '0 0 20px ' . htmlspecialchars($grupo['color_hex']) . '22' ?>;
-                       cursor:<?= $lleno ? 'not-allowed' : 'pointer' ?>;
-                       outline:<?= $selected ? '2px solid ' . htmlspecialchars($grupo['color_hex']) : 'none' ?>"
+                       color:<?= htmlspecialchars($grupo['color_hex']) ?>"
                 for="grupo-<?= $grupo['id'] ?>">
 
                 <input type="radio" 
@@ -188,7 +190,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                        value="<?= $grupo['id'] ?>"
                        <?= $lleno ? 'disabled' : '' ?>
                        <?= $selected ? 'checked' : '' ?>
-                       style="position:absolute;opacity:0">
+                       class="hidden-file-input">
 
                 <?php if ($lleno): ?>
                 <span class="icono-candado">🔒</span>
@@ -217,7 +219,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?php endforeach; ?>
         </div>
 
-        <div style="margin-top:1.5rem">
+        <div style="margin-top:1.25rem;padding-bottom:var(--spacing-md)">
             <button type="submit" class="btn btn-dorado btn-bloque btn-grande" id="btn-unirse">
                 🎮 Unirme a este equipo
             </button>
@@ -226,24 +228,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </main>
 
 <script>
-// Selección visual de grupos
+// Enhanced group selection with visual feedback
 document.querySelectorAll('.tarjeta-grupo:not(.bloqueado)').forEach(label => {
     label.addEventListener('click', function() {
+        // Remove visual selection from all groups
         document.querySelectorAll('.tarjeta-grupo').forEach(l => {
-            l.style.outline = 'none';
+            l.classList.remove('seleccionado-visual');
         });
+        // Add visual selection to clicked group
+        this.classList.add('seleccionado-visual');
         const radio = this.querySelector('input[type="radio"]');
-        const color = this.style.borderColor;
-        this.style.outline = `3px solid ${color}`;
         if (radio) radio.checked = true;
     });
 });
 
-// Auto-seleccionar si ya estaba marcado
+// Auto-select if already checked (on page reload with error)
 const checked = document.querySelector('input[type="radio"]:checked');
 if (checked) {
     const label = checked.closest('.tarjeta-grupo');
-    if (label) label.style.outline = `3px solid ${label.style.borderColor}`;
+    if (label) label.classList.add('seleccionado-visual');
+}
+
+// Focus nickname on page load for quick entry
+const nicknameInput = document.getElementById('nickname');
+if (nicknameInput && !nicknameInput.value) {
+    // Small delay to avoid iOS keyboard issues
+    setTimeout(() => nicknameInput.focus(), 300);
 }
 </script>
 </body>

@@ -45,7 +45,7 @@ foreach ($puntajes as $idx => $p) {
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Resultados Finales — <?= NOMBRE_APP ?></title>
     <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css?v=<?= VERSION_APP ?>">
     <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/jugador.css?v=<?= VERSION_APP ?>">
@@ -66,7 +66,7 @@ foreach ($puntajes as $idx => $p) {
         }
     </style>
 </head>
-<body class="pagina-admin" style="display:flex;align-items:center;">
+<body class="pagina-admin" style="display:flex;align-items:center;min-height:100dvh">
 
 <!-- Confeti si quedó primero -->
 <?php if ($posicionJugador === 1): ?>

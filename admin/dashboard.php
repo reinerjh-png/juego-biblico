@@ -69,7 +69,7 @@ $partidas = $db->query("
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Dashboard — <?= NOMBRE_APP ?></title>
     <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css">
     <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/admin.css">
@@ -79,9 +79,11 @@ $partidas = $db->query("
 <!-- Barra superior -->
 <header class="admin-topbar">
     <div class="admin-topbar-logo">
-        <img src="<?= RUTA_BASE ?>assets/logo.png" alt="Logo" class="icono" style="width:48px;height:auto;filter:drop-shadow(0 0 8px rgba(201,168,76,0.5));">
-        <?= NOMBRE_APP ?>
-        <span style="color:var(--texto-tenue);font-size:0.8rem;font-family:var(--fuente-cuerpo)">· Admin</span>
+        <img src="<?= RUTA_BASE ?>assets/logo.png" alt="Logo" class="icono" style="width:36px;height:auto;filter:drop-shadow(0 0 8px rgba(201,168,76,0.5));">
+        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+            <?= NOMBRE_APP ?>
+            <span style="color:var(--texto-tenue);font-size:0.75rem;font-family:var(--fuente-cuerpo)">· Admin</span>
+        </span>
     </div>
     <nav class="admin-topbar-acciones">
         <a href="<?= RUTA_BASE ?>admin/gestionar_castigos.php">⚡ Castigos</a>
@@ -97,7 +99,7 @@ $partidas = $db->query("
             <h1 style="margin:0;font-size:1.8rem">Panel de Control</h1>
             <p style="margin:0;color:var(--texto-secundario)">Gestiona tus partidas de trivia bíblica</p>
         </div>
-        <a href="<?= RUTA_BASE ?>admin/crear_grupos.php" class="btn btn-dorado btn-grande">
+        <a href="<?= RUTA_BASE ?>admin/crear_grupos.php" class="btn btn-dorado" style="white-space:nowrap">
             ➕ Nueva Partida
         </a>
     </div>

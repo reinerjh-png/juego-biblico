@@ -37,7 +37,7 @@ define('RUTA_UPLOADS',      __DIR__ . '/../uploads/imagenes_preguntas/');
 define('URL_UPLOADS',       RUTA_BASE . 'uploads/imagenes_preguntas/');
 
 // Configuración de preguntas
-define('MIN_PREGUNTAS',     3);
+define('MIN_PREGUNTAS',     1);
 define('MAX_PREGUNTAS',     20);
 define('MIN_GRUPOS',        2);
 define('MAX_GRUPOS',        8);

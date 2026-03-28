@@ -58,7 +58,7 @@ $castigos = $db->query("SELECT * FROM castigos ORDER BY activo DESC, id ASC")->f
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Castigos — <?= NOMBRE_APP ?></title>
     <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css">
     <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/admin.css">
@@ -66,8 +66,8 @@ $castigos = $db->query("SELECT * FROM castigos ORDER BY activo DESC, id ASC")->f
 <body class="pagina-admin">
 <header class="admin-topbar">
     <div class="admin-topbar-logo">
-        <img src="<?= RUTA_BASE ?>assets/logo.png" alt="Logo" class="icono" style="width:48px;height:auto;filter:drop-shadow(0 0 8px rgba(201,168,76,0.5));">
-        Gestión de Castigos
+        <img src="<?= RUTA_BASE ?>assets/logo.png" alt="Logo" class="icono" style="width:36px;height:auto;filter:drop-shadow(0 0 8px rgba(201,168,76,0.5));">
+        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Gestión de Castigos</span>
     </div>
     <nav class="admin-topbar-acciones">
         <a href="<?= RUTA_BASE ?>admin/dashboard.php">← Dashboard</a>
@@ -96,11 +96,11 @@ $castigos = $db->query("SELECT * FROM castigos ORDER BY activo DESC, id ASC")->f
             <input type="text" 
                    name="descripcion" 
                    class="campo-texto"
-                   style="flex:1;min-width:200px"
+                   style="flex:1;min-width:180px"
                    placeholder='Ej: "Cantar un versículo en voz alta"'
                    maxlength="255"
                    required>
-            <button type="submit" class="btn btn-dorado">
+            <button type="submit" class="btn btn-dorado" style="white-space:nowrap">
                 Agregar
             </button>
         </form>
@@ -148,7 +148,7 @@ $castigos = $db->query("SELECT * FROM castigos ORDER BY activo DESC, id ASC")->f
                 <form method="POST" style="display:inline" onsubmit="return confirm('¿Eliminar este castigo?')">
                     <input type="hidden" name="accion" value="eliminar">
                     <input type="hidden" name="castigo_id" value="<?= $c['id'] ?>">
-                    <button type="submit" class="btn" style="padding:0.3rem 0.6rem;font-size:0.8rem;background:var(--error-suave);color:var(--error);border:1px solid rgba(230,57,70,0.3)">
+                    <button type="submit" class="btn" style="padding:0.35rem 0.6rem;font-size:0.8rem;min-height:36px;background:var(--error-suave);color:var(--error);border:1px solid rgba(230,57,70,0.3)">
                         🗑️
                     </button>
                 </form>
