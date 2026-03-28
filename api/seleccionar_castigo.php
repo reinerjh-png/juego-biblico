@@ -44,12 +44,16 @@ if (empty($puntajes) || $puntajes[0]['id'] != $sesion['grupo_id']) {
 
 $perdedorId = $puntajes[count($puntajes) - 1]['id'];
 
-// Intentar asignar
+// Asignar en transacción atómica para evitar race condition
+// (dos jugadores del equipo ganador haciendo click al mismo tiempo)
 try {
-    // Si ya fue asignado uno (por otro jugador del mismo equipo)
-    $stmtC = $db->prepare("SELECT id FROM castigos_asignados WHERE partida_id = ?");
+    $db->beginTransaction();
+
+    // Bloqueo pesimista: verificar si ya fue asignado (dentro de la transacción)
+    $stmtC = $db->prepare("SELECT id FROM castigos_asignados WHERE partida_id = ? FOR UPDATE");
     $stmtC->execute([$sesion['partida_id']]);
     if ($stmtC->fetchColumn()) {
+        $db->rollBack();
         respuestaJson(['exito' => true, 'mensaje' => 'Castigo ya fue seleccionado por otro miembro de tu equipo.']);
     }
 
@@ -58,8 +62,11 @@ try {
         VALUES (?, ?, ?, ?)
     ");
     $stmtAsignar->execute([$sesion['partida_id'], $sesion['grupo_id'], $perdedorId, $castigoId]);
-    
+
+    $db->commit();
     respuestaJson(['exito' => true, 'mensaje' => 'Castigo asignado.']);
+
 } catch (Exception $e) {
-    respuestaJson(['exito' => false, 'mensaje' => 'Error al asignar el castigo.']);
+    if ($db->inTransaction()) $db->rollBack();
+    respuestaJson(['exito' => false, 'mensaje' => 'Error al asignar el castigo. Intenta de nuevo.']);
 }

@@ -9,6 +9,9 @@ require_once __DIR__ . '/../includes/funciones.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
+// Liberar lock de sesión — API de solo lectura
+session_write_close();
+
 $partidaId = (int)($_GET['partida_id'] ?? 0);
 $jugadorId = (int)($_GET['jugador_id'] ?? 0);
 

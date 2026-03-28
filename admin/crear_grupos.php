@@ -63,7 +63,7 @@ $coloresDisponibles = COLORES_GRUPOS;
 <body class="pagina-admin">
 <header class="admin-topbar">
     <div class="admin-topbar-logo">
-        <span class="icono">✝️</span>
+        <img src="<?= RUTA_BASE ?>assets/logo.png" alt="Logo" class="icono" style="width:48px;height:auto;filter:drop-shadow(0 0 8px rgba(201,168,76,0.5));">
         <?= NOMBRE_APP ?> · Admin
     </div>
     <nav class="admin-topbar-acciones">

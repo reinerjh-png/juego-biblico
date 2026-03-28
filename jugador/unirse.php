@@ -7,23 +7,50 @@ require_once __DIR__ . '/../includes/sesion.php';
 require_once __DIR__ . '/../includes/conexion.php';
 require_once __DIR__ . '/../includes/funciones.php';
 
-// Verificar que viene con código de sala en sesión
-if (empty($_SESSION['partida_id'])) {
+// Determinar código de sala: viene por GET (primera vez) o ya está en la sesión
+$codigoSala = '';
+$partidaId  = 0;
+
+if (!empty($_GET['sala'])) {
+    // Flujo normal: viene desde index.php con el código en la URL
+    $codigoSala = strtoupper(trim($_GET['sala']));
+
+    $db      = obtenerConexion();
+    $stmtC   = $db->prepare("SELECT * FROM partidas WHERE codigo_sala = ? LIMIT 1");
+    $stmtC->execute([$codigoSala]);
+    $partida = $stmtC->fetch();
+
+    if (!$partida || !in_array($partida['estado'], ['esperando', 'en_juego'])) {
+        redirigir('index.php');
+    }
+
+    $partidaId = (int)$partida['id'];
+    // Guardar en sesión para los POST siguientes dentro de esta página
+    $_SESSION['partida_id']  = $partidaId;
+    $_SESSION['codigo_sala'] = $codigoSala;
+
+} elseif (!empty($_SESSION['partida_id'])) {
+    // Flujo de retorno: el jugador ya tenía la sesión (p.ej. recargó la página)
+    $db        = obtenerConexion();
+    $partidaId = (int)$_SESSION['partida_id'];
+    $codigoSala = $_SESSION['codigo_sala'] ?? '';
+
+    $stmtP = $db->prepare("SELECT * FROM partidas WHERE id = ?");
+    $stmtP->execute([$partidaId]);
+    $partida = $stmtP->fetch();
+
+    if (!$partida || !in_array($partida['estado'], ['esperando', 'en_juego'])) {
+        unset($_SESSION['partida_id'], $_SESSION['codigo_sala']);
+        redirigir('index.php');
+    }
+
+} else {
+    // Sin código ni sesión: volver al inicio
     redirigir('index.php');
 }
 
-$db        = obtenerConexion();
-$partidaId = (int)$_SESSION['partida_id'];
-$codigoSala = $_SESSION['codigo_sala'] ?? '';
-
-// Verificar partida
-$stmtP = $db->prepare("SELECT * FROM partidas WHERE id = ?");
-$stmtP->execute([$partidaId]);
-$partida = $stmtP->fetch();
-
-if (!$partida || !in_array($partida['estado'], ['esperando', 'en_juego'])) {
-    unset($_SESSION['partida_id'], $_SESSION['codigo_sala']);
-    redirigir('index.php');
+if (!isset($db)) {
+    $db = obtenerConexion();
 }
 
 // Si ya está registrado, ir a sala de espera o pregunta

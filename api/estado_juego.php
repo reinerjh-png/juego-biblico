@@ -11,6 +11,10 @@ require_once __DIR__ . '/../includes/funciones.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-cache, must-revalidate');
 
+// Liberar el lock de sesión inmediatamente — esta API es solo lectura.
+// Esto permite múltiples polls simultáneos sin serialización por el lock de sesión.
+session_write_close();
+
 $partidaId      = (int)($_GET['partida_id'] ?? 0);
 $jugadorId      = (int)($_GET['jugador_id'] ?? 0);
 $esAdmin        = isset($_GET['admin']);

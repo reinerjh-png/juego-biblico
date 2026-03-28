@@ -23,10 +23,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($partida['estado'] === 'finalizada' || $partida['estado'] === 'cancelada') {
             $error = 'Esta partida ya ha finalizado. Solicita un nuevo código al administrador.';
         } else {
-            // Guardar código en sesión y redirigir a unirse
-            $_SESSION['codigo_sala'] = $partida['codigo_sala'];
-            $_SESSION['partida_id'] = $partida['id'];
-            redirigir('jugador/unirse.php');
+            // Redirigir con el código en la URL (evita el bug de cookie de sesión en primera visita)
+            $codigoSeguro = urlencode($partida['codigo_sala']);
+            header('Location: ' . RUTA_BASE . 'jugador/unirse.php?sala=' . $codigoSeguro);
+            exit;
         }
     }
 }
@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <main class="bienvenida-hero">
         <div class="contenedor-angosto" style="text-align:center">
             <!-- Cruz/Icono animado -->
-            <span class="Cruz-decorativa" role="img" aria-label="Cruz bíblica">✝️</span>
+            <img src="<?= RUTA_BASE ?>assets/logo.png" alt="Logo ¿Cuánto Sabes de la Biblia?" class="Cruz-decorativa" style="width:110px;height:auto;filter:drop-shadow(0 0 18px rgba(201,168,76,0.55));">
 
             <!-- Título principal -->
             <h1 class="logo-principal">

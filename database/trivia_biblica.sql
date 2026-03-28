@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS `respuestas` (
     `hora_envio`   DATETIME(3)  DEFAULT NULL,
     `es_ganadora`  TINYINT(1)   DEFAULT 0,
     PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_respuesta` (`pregunta_id`, `jugador_id`),
     KEY `idx_respuestas_pregunta` (`pregunta_id`),
     KEY `idx_respuestas_jugador`  (`jugador_id`),
     CONSTRAINT `fk_respuestas_pregunta` FOREIGN KEY (`pregunta_id`)

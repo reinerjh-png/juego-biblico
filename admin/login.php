@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="tarjeta" style="animation: aparecer 0.5s ease">
                 <!-- Logo -->
                 <div style="text-align:center;margin-bottom:2rem">
-                    <span style="font-size:3rem;display:block;margin-bottom:0.75rem">✝️</span>
+                    <img src="<?= RUTA_BASE ?>assets/logo.png" alt="Logo Trivia Bíblica" style="width:80px;height:auto;display:block;margin:0 auto 0.75rem;filter:drop-shadow(0 0 12px rgba(201,168,76,0.5));">
                     <h1 class="logo-titulo">Panel de Control</h1>
                     <p style="color:var(--texto-secundario);margin-top:0.5rem;font-size:0.9rem">
                         Acceso exclusivo para administradores

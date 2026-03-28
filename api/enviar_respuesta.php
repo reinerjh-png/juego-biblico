@@ -98,6 +98,6 @@ try {
         // Por lo general ocurre si la sesión guarda un jugador_id que fue borrado de la BD.
         respuestaJson(['exito' => false, 'mensaje' => 'Error de integridad: Posiblemente tu sesión ya expiró y necesitas iniciar de nuevo.']);
     }
-    // Para depuración si sucede otra cosa, enviamos el error original al JSON
-    respuestaJson(['exito' => false, 'mensaje' => 'Error de BD: ' . $e->getMessage()]);
+    // Para otros errores de BD, no exponer detalles internos al cliente
+    respuestaJson(['exito' => false, 'mensaje' => 'Error interno. Intenta de nuevo.']);
 }
