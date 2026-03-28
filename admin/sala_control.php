@@ -14,14 +14,23 @@ $partidaId = (int)($_GET['partida_id'] ?? 0);
 
 if (!$partidaId) redirigir('admin/dashboard.php');
 
+// Manejar acción de cancelar partida
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'cancelar_partida') {
+    $db->prepare("UPDATE partidas SET estado = 'cancelada' WHERE id = ?")->execute([$partidaId]);
+    redirigir('admin/dashboard.php');
+}
+
 $stmtP = $db->prepare("SELECT * FROM partidas WHERE id = ?");
 $stmtP->execute([$partidaId]);
 $partida = $stmtP->fetch();
 if (!$partida) redirigir('admin/dashboard.php');
 
-// Si la partida está finalizada, redirigir a resultados
+// Si la partida está finalizada o cancelada, redirigir
 if ($partida['estado'] === 'finalizada') {
     redirigir('admin/resultados.php?partida_id=' . $partidaId);
+}
+if ($partida['estado'] === 'cancelada') {
+    redirigir('admin/dashboard.php');
 }
 
 // Obtener preguntas
@@ -72,6 +81,12 @@ $puntajes = obtenerPuntajesPorPartida($partidaId);
         <span style="color:var(--texto-secundario);font-size:0.85rem" id="estado-conexion">
             ● Conectado
         </span>
+        <form method="POST" style="display:inline;margin:0" onsubmit="return confirm('¿Seguro que deseas cancelar esta partida en curso? Esto devolverá a todos los jugadores al lobby.')">
+            <input type="hidden" name="accion" value="cancelar_partida">
+            <button type="submit" class="btn btn-peligro" style="padding:0.4rem 0.8rem;font-size:0.85rem">
+                ⛔ Cancelar Partida
+            </button>
+        </form>
         <button id="btn-siguiente-pregunta" class="btn btn-dorado" style="display:none">
             Siguiente Pregunta →
         </button>

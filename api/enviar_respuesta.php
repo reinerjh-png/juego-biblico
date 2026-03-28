@@ -74,6 +74,10 @@ if ($preg['tipo'] === 'opcion_multiple') {
     $contenidoFinal = limpiarTexto($contenido);
 }
 
+// Usar el tiempo exacto del SERVIDOR para prevenir formato inválido y fraudes.
+// Reemplazamos lo que pudiera enviar el JS para garantizar integridad.
+$horaRealServidor = date('Y-m-d H:i:s.v');
+
 // Guardar
 try {
     $stmtIns = $db->prepare("
@@ -85,13 +89,15 @@ try {
         $jugadorId, 
         $sesion['grupo_id'], 
         $contenidoFinal, 
-        $horaEnvio
+        $horaRealServidor
     ]);
     
     respuestaJson(['exito' => true, 'mensaje' => 'Respuesta registrada']);
 } catch (PDOException $e) {
     if ($e->getCode() == 23000) { // Constraint violation
-        respuestaJson(['exito' => false, 'mensaje' => 'Error de integridad']);
+        // Por lo general ocurre si la sesión guarda un jugador_id que fue borrado de la BD.
+        respuestaJson(['exito' => false, 'mensaje' => 'Error de integridad: Posiblemente tu sesión ya expiró y necesitas iniciar de nuevo.']);
     }
-    respuestaJson(['exito' => false, 'mensaje' => 'Error de base de datos']);
+    // Para depuración si sucede otra cosa, enviamos el error original al JSON
+    respuestaJson(['exito' => false, 'mensaje' => 'Error de BD: ' . $e->getMessage()]);
 }

@@ -226,7 +226,7 @@ function obtenerEstadoJuego(int $partidaId, int $jugadorId): array {
 
             // ¿Hubo ganador declarado en esta pregunta?
             $stmt5 = $db->prepare("
-                SELECT j.nickname, g.nombre AS nombre_grupo, g.color_hex
+                SELECT g.id AS grupo_id, j.nickname, g.nombre AS nombre_grupo, g.color_hex
                 FROM respuestas r
                 JOIN jugadores j ON j.id = r.jugador_id
                 JOIN grupos g ON g.id = r.grupo_id
@@ -238,8 +238,24 @@ function obtenerEstadoJuego(int $partidaId, int $jugadorId): array {
 
             if ($ganador) {
                 $respuesta['ganador_declarado'] = true;
-                $respuesta['mensaje_ganador']   = "🏆 ¡{$ganador['nickname']} del Equipo {$ganador['nombre_grupo']} ganó esta pregunta!";
                 $respuesta['color_ganador']      = $ganador['color_hex'];
+
+                if ($jugadorId > 0) {
+                    $stmtG = $db->prepare("SELECT grupo_id FROM jugadores WHERE id = ?");
+                    $stmtG->execute([$jugadorId]);
+                    $jugadorGrupoId = $stmtG->fetchColumn();
+
+                    $nombreGrupo = str_replace('Equipo ', '', $ganador['nombre_grupo']);
+
+                    if ($jugadorGrupoId == $ganador['grupo_id']) {
+                        $respuesta['mensaje_ganador'] = "🏆 ¡Felicidades, su equipo {$nombreGrupo} ganó esta pregunta!";
+                    } else {
+                        $respuesta['mensaje_ganador'] = "🏆 El equipo {$nombreGrupo} ganó esta pregunta. ¡Más suerte para la próxima!";
+                    }
+                } else {
+                    $nombreGrupo = str_replace('Equipo ', '', $ganador['nombre_grupo']);
+                    $respuesta['mensaje_ganador'] = "🏆 ¡{$ganador['nickname']} del equipo {$nombreGrupo} ganó esta pregunta!";
+                }
             }
         }
     }

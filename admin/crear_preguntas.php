@@ -97,6 +97,56 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    if ($accion === 'editar_pregunta') {
+        $pregId = (int)($_POST['pregunta_id_editar'] ?? 0);
+        $tipo             = $_POST['tipo'] ?? 'opcion_multiple';
+        $enunciado        = limpiarTexto($_POST['enunciado'] ?? '');
+        $resena           = limpiarTexto($_POST['resena_biblica'] ?? '');
+        $respuestaCorrecta= limpiarTexto($_POST['respuesta_correcta'] ?? '');
+
+        if (!$pregId || empty($enunciado)) {
+            $error = 'Datos incompletos para editar.';
+        } else {
+            $stmtUpd = $db->prepare("
+                UPDATE preguntas 
+                SET tipo = ?, enunciado = ?, resena_biblica = ?, respuesta_correcta = ?
+                WHERE id = ? AND partida_id = ?
+            ");
+            $stmtUpd->execute([$tipo, $enunciado, $resena ?: null, $respuestaCorrecta ?: null, $pregId, $partidaId]);
+
+            // Si hay imagen nueva, actualizarla (opcional)
+            if ($tipo === 'imagen' && isset($_FILES['imagen_pregunta']) && $_FILES['imagen_pregunta']['error'] === UPLOAD_ERR_OK) {
+                $imgUrl = subirImagenPregunta($_FILES['imagen_pregunta']);
+                if ($imgUrl) {
+                    $db->prepare("UPDATE preguntas SET imagen_url = ? WHERE id = ?")->execute([$imgUrl, $pregId]);
+                }
+            }
+
+            if ($tipo === 'opcion_multiple') {
+                $db->prepare("DELETE FROM opciones WHERE pregunta_id = ?")->execute([$pregId]);
+                $opciones        = $_POST['opciones'] ?? [];
+                $correctaIndex   = (int)($_POST['opcion_correcta'] ?? -1);
+
+                foreach ($opciones as $idx => $opcionTexto) {
+                    $opcionTexto = limpiarTexto($opcionTexto);
+                    if (!empty($opcionTexto)) {
+                        $esCorrecta = ($idx === $correctaIndex) ? 1 : 0;
+                        $stmtOp = $db->prepare("
+                            INSERT INTO opciones (pregunta_id, texto, es_correcta) VALUES (?, ?, ?)
+                        ");
+                        $stmtOp->execute([$pregId, $opcionTexto, $esCorrecta]);
+
+                        if ($esCorrecta) {
+                            $db->prepare("UPDATE preguntas SET respuesta_correcta = ? WHERE id = ?")
+                               ->execute([$opcionTexto, $pregId]);
+                        }
+                    }
+                }
+            }
+            $mensaje = '✅ Pregunta modificada correctamente.';
+        }
+    }
+
     if ($accion === 'eliminar_pregunta') {
         $pregId = (int)($_POST['pregunta_id'] ?? 0);
         if ($pregId) {
@@ -204,6 +254,12 @@ unset($preg);
                     <?= ['opcion_multiple'=>'Opción Múltiple','texto_libre'=>'Texto Libre','imagen'=>'Imagen'][$preg['tipo']] ?>
                 </span>
                 <div style="flex:1"></div>
+                <button type="button" class="btn btn-contorno" 
+                        style="padding:0.25rem 0.5rem;font-size:0.8rem;margin-right:0.25rem"
+                        onclick="cargarEdicion(this)"
+                        data-json="<?= htmlspecialchars(json_encode($preg), ENT_QUOTES, 'UTF-8') ?>">
+                    ✏️
+                </button>
                 <form method="POST" style="display:inline" onsubmit="return confirm('¿Eliminar esta pregunta?')">
                     <input type="hidden" name="accion" value="eliminar_pregunta">
                     <input type="hidden" name="pregunta_id" value="<?= $preg['id'] ?>">
@@ -258,7 +314,8 @@ unset($preg);
         <?php endif; ?>
 
         <form method="POST" enctype="multipart/form-data" id="form-pregunta">
-            <input type="hidden" name="accion" value="agregar_pregunta">
+            <input type="hidden" name="accion" id="form_accion" value="agregar_pregunta">
+            <input type="hidden" name="pregunta_id_editar" id="pregunta_id_editar" value="">
 
             <!-- Tipo de pregunta -->
             <div class="grupo-campo">
@@ -336,9 +393,14 @@ unset($preg);
                     rows="2"></textarea>
             </div>
 
-            <button type="submit" class="btn btn-dorado btn-bloque">
-                ✅ Agregar Pregunta
-            </button>
+            <div style="display:flex;gap:0.5rem;margin-top:1rem">
+                <button type="submit" id="btn_submit_guardar" class="btn btn-dorado btn-bloque">
+                    ✅ Agregar Pregunta
+                </button>
+                <button type="button" id="btn_cancelar_edicion" class="btn btn-contorno" style="display:none" onclick="cancelarEdicion()">
+                    ❌ Cancelar
+                </button>
+            </div>
         </form>
     </div>
 </aside>
@@ -362,6 +424,43 @@ function cambiarTipo(tipo) {
 
 // Inicializar
 cambiarTipo('opcion_multiple');
+
+function cargarEdicion(btn) {
+    const data = JSON.parse(btn.getAttribute('data-json'));
+    document.getElementById('form_accion').value = 'editar_pregunta';
+    document.getElementById('pregunta_id_editar').value = data.id;
+    document.getElementById('tipo').value = data.tipo;
+    document.getElementById('enunciado').value = data.enunciado;
+    document.getElementById('resena_biblica').value = data.resena_biblica || '';
+    document.getElementById('respuesta_correcta').value = data.respuesta_correcta || '';
+    
+    cambiarTipo(data.tipo);
+
+    if (data.tipo === 'opcion_multiple' && data.opciones) {
+        data.opciones.forEach((op, idx) => {
+            if (idx < 4) {
+                document.querySelector(`input[name="opciones[${idx}]"]`).value = op.texto;
+                if (op.es_correcta == 1) {
+                    document.getElementById(`opcion_radio_${idx}`).checked = true;
+                }
+            }
+        });
+    }
+
+    document.getElementById('btn_submit_guardar').innerHTML = '💾 Guardar Cambios';
+    document.getElementById('btn_cancelar_edicion').style.display = 'block';
+    
+    document.getElementById('form-pregunta').scrollIntoView({behavior: 'smooth'});
+}
+
+function cancelarEdicion() {
+    document.getElementById('form-pregunta').reset();
+    document.getElementById('form_accion').value = 'agregar_pregunta';
+    document.getElementById('pregunta_id_editar').value = '';
+    document.getElementById('btn_submit_guardar').innerHTML = '✅ Agregar Pregunta';
+    document.getElementById('btn_cancelar_edicion').style.display = 'none';
+    cambiarTipo('opcion_multiple');
+}
 
 // SortableJS para reordenar preguntas
 const listaPreg = document.getElementById('lista-preguntas');

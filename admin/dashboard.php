@@ -35,6 +35,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $mensaje = 'Partida cancelada.';
         }
     }
+
+    if ($accion === 'reiniciar_partida') {
+        $idRe = (int)($_POST['partida_id'] ?? 0);
+        if ($idRe > 0) {
+            $db = obtenerConexion();
+            $db->prepare("UPDATE partidas SET estado = 'esperando', pregunta_actual = 0 WHERE id = ?")->execute([$idRe]);
+            $db->prepare("UPDATE preguntas SET estado = 'inactiva' WHERE partida_id = ?")->execute([$idRe]);
+            $mensaje = 'Partida reiniciada. Lista en sala de espera.';
+        }
+    }
 }
 
 $db = obtenerConexion();
@@ -194,6 +204,19 @@ $partidas = $db->query("
                                         ⛔ Cancelar
                                     </button>
                                 </form>
+                            <?php endif; ?>
+
+                            <?php if ($p['estado'] === 'cancelada'): ?>
+                                <form method="POST" style="display:inline" onsubmit="return confirm('¿Reiniciar esta partida? Volverá al estado de espera y los jugadores podrán unirse nuevamente.')">
+                                    <input type="hidden" name="accion" value="reiniciar_partida">
+                                    <input type="hidden" name="partida_id" value="<?= $p['id'] ?>">
+                                    <button type="submit" class="btn btn-exito" style="padding:0.35rem 0.75rem;font-size:0.8rem">
+                                        🔄 Reiniciar
+                                    </button>
+                                </form>
+                                <a href="<?= RUTA_BASE ?>admin/crear_preguntas.php?partida_id=<?= $p['id'] ?>" class="btn btn-contorno" style="padding:0.35rem 0.75rem;font-size:0.8rem">
+                                    📝 Modificar
+                                </a>
                             <?php endif; ?>
 
                             <?php if (in_array($p['estado'], ['finalizada', 'cancelada', 'esperando'])): ?>
