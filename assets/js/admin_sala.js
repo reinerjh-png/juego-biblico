@@ -6,9 +6,10 @@
 
 document.addEventListener('DOMContentLoaded', function () {
     const PARTIDA_ID = parseInt(document.body.dataset.partidaId || '0', 10);
-    const URL_ESTADO = '/juego-biblico/api/estado_juego.php?partida_id=' + PARTIDA_ID + '&admin=1';
-    const URL_GANADOR       = '/juego-biblico/api/seleccionar_ganador.php';
-    const URL_SIGUIENTE     = '/juego-biblico/api/siguiente_pregunta.php';
+    const BASE_URL = window.location.pathname.includes('/juego-biblico') ? '/juego-biblico/' : '/';
+    const URL_ESTADO = BASE_URL + 'api/estado_juego.php?partida_id=' + PARTIDA_ID + '&admin=1';
+    const URL_GANADOR       = BASE_URL + 'api/seleccionar_ganador.php';
+    const URL_SIGUIENTE     = BASE_URL + 'api/siguiente_pregunta.php';
 
     let preguntaIdActual = null;
     let ganadorDeclarado = false;
@@ -30,7 +31,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const btnResultados = document.getElementById('btn-ver-resultados');
         if (btnResultados) {
             btnResultados.addEventListener('click', function () {
-                window.location.href = '/juego-biblico/admin/resultados.php';
+                window.location.href = BASE_URL + 'admin/resultados.php';
             });
         }
     }
@@ -278,7 +279,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (actual >= total) {
             btn.textContent = '🏁 Ver Resultados Finales';
             btn.onclick = function () {
-                window.location.href = '/juego-biblico/admin/resultados.php';
+                window.location.href = BASE_URL + 'admin/resultados.php';
             };
         }
     }

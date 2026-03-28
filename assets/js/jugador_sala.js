@@ -7,8 +7,9 @@
 document.addEventListener('DOMContentLoaded', function () {
     const JUGADOR_ID = parseInt(document.body.dataset.jugadorId || '0', 10);
     const PARTIDA_ID = parseInt(document.body.dataset.partidaId || '0', 10);
-    const URL_ESTADO   = '/juego-biblico/api/estado_juego.php?jugador_id=' + JUGADOR_ID + '&partida_id=' + PARTIDA_ID;
-    const URL_RESPUESTA = '/juego-biblico/api/enviar_respuesta.php';
+    const BASE_URL = window.location.pathname.includes('/juego-biblico') ? '/juego-biblico/' : '/';
+    const URL_ESTADO   = BASE_URL + 'api/estado_juego.php?jugador_id=' + JUGADOR_ID + '&partida_id=' + PARTIDA_ID;
+    const URL_RESPUESTA = BASE_URL + 'api/enviar_respuesta.php';
 
     // Estado local del cliente
     let preguntaIdActual           = sessionStorage.getItem('pregunta_id_actual') || null;
@@ -34,7 +35,7 @@ document.addEventListener('DOMContentLoaded', function () {
             Polling.detener();
             mostrarToast('¡Juego finalizado! Cargando resultados...', 'info');
             setTimeout(() => {
-                window.location.href = '/juego-biblico/jugador/resultados.php';
+                window.location.href = BASE_URL + 'jugador/resultados.php';
             }, 1500);
             return;
         }

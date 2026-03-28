@@ -47,8 +47,8 @@ $estado_inicial = obtenerEstadoJuego($partId, $jugId);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Juego en Vivo — <?= NOMBRE_APP ?></title>
-    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css">
-    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/jugador.css">
+    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css?v=<?= VERSION_APP ?>">
+    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/jugador.css?v=<?= VERSION_APP ?>">
 </head>
 <body class="pantalla-pregunta" data-jugador-id="<?= $jugId ?>" data-partida-id="<?= $partId ?>">
 
@@ -82,7 +82,7 @@ $estado_inicial = obtenerEstadoJuego($partId, $jugId);
 <script>
     window.ESTADO_INICIAL = <?= json_encode($estado_inicial) ?>;
 </script>
-<script src="<?= RUTA_BASE ?>assets/js/polling.js"></script>
-<script src="<?= RUTA_BASE ?>assets/js/jugador_sala.js"></script>
+<script src="<?= RUTA_BASE ?>assets/js/polling.js?v=<?= VERSION_APP ?>"></script>
+<script src="<?= RUTA_BASE ?>assets/js/jugador_sala.js?v=<?= VERSION_APP ?>"></script>
 </body>
 </html>

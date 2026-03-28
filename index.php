@@ -10,9 +10,9 @@ require_once __DIR__ . '/includes/funciones.php';
 
 $error = '';
 
-// Procesar envío del código de sala
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $codigo = strtoupper(trim($_POST['codigo_sala'] ?? ''));
+// Procesar envío del código de sala (usando GET para evitar pérdida de datos por redirecciones Anti-Bot en hostings)
+if (!empty($_GET['codigo_sala']) || isset($_GET['codigo_sala'])) {
+    $codigo = strtoupper(trim($_GET['codigo_sala'] ?? ''));
 
     if (empty($codigo)) {
         $error = 'Por favor ingresa el código de sala.';
@@ -53,7 +53,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <main class="bienvenida-hero">
         <div class="contenedor-angosto" style="text-align:center">
             <!-- Cruz/Icono animado -->
-            <img src="<?= RUTA_BASE ?>assets/logo.png" alt="Logo ¿Cuánto Sabes de la Biblia?" class="Cruz-decorativa" style="width:110px;height:auto;filter:drop-shadow(0 0 18px rgba(201,168,76,0.55));">
+            <img src="<?= RUTA_BASE ?>assets/logo.png" alt="Logo ¿Cuánto Sabes de la Biblia?" class="Cruz-decorativa"
+                style="width:200px;height:auto;filter:drop-shadow(0 0 18px rgba(201,168,76,0.55));">
 
             <!-- Título principal -->
             <h1 class="logo-principal">
@@ -72,11 +73,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?php endif; ?>
 
             <!-- Formulario de ingreso -->
-            <form method="POST" class="formulario-codigo">
+            <form method="GET" action="index.php" class="formulario-codigo">
                 <label for="codigo_sala" class="sr-only" style="display:none">Código de sala</label>
                 <input type="text" id="codigo_sala" name="codigo_sala" class="input-codigo" placeholder="BIB-XXXX"
                     maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"
-                    value="<?= htmlspecialchars($_POST['codigo_sala'] ?? '', ENT_QUOTES, 'UTF-8') ?>" required>
+                    value="<?= htmlspecialchars($_GET['codigo_sala'] ?? '', ENT_QUOTES, 'UTF-8') ?>" required>
                 <button type="submit" class="btn btn-dorado btn-bloque btn-grande">
                     🎮 Unirme al Juego
                 </button>

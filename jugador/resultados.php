@@ -47,8 +47,8 @@ foreach ($puntajes as $idx => $p) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Resultados Finales — <?= NOMBRE_APP ?></title>
-    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css">
-    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/jugador.css">
+    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css?v=<?= VERSION_APP ?>">
+    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/jugador.css?v=<?= VERSION_APP ?>">
     <style>
         .confeti {
             position: fixed;
@@ -85,6 +85,8 @@ foreach ($puntajes as $idx => $p) {
             confeti.style.animationDelay = Math.random() * 2 + 's';
             container.appendChild(confeti);
         }
+        // Desvanecer el confeti después de 7 segundos de celebración
+        setTimeout(detenerConfeti, 7000);
     }
     crearConfeti();
 </script>
@@ -152,6 +154,7 @@ foreach ($puntajes as $idx => $p) {
 <script>
     const JUGADOR_ID = <?= $jugId ?>;
     const PARTIDA_ID = <?= $partId ?>;
+    const BASE_URL = '<?= RUTA_BASE ?>';
     let pollInterval = null;
     let _ultimaClaveUI = null; // Clave del último estado renderizado (evita parpadeo)
 
@@ -164,7 +167,7 @@ foreach ($puntajes as $idx => $p) {
             if (btnSi) btnSi.disabled = true;
             if (btnNo) btnNo.disabled = true;
 
-            await fetch('/juego-biblico/api/votar_castigo.php', {
+            await fetch(BASE_URL + 'api/votar_castigo.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ voto: voto })
@@ -177,7 +180,7 @@ foreach ($puntajes as $idx => $p) {
     async function asignarCastigo(id) {
         try {
             document.querySelectorAll('.btn-elegir-castigo').forEach(b => b.disabled = true);
-            await fetch('/juego-biblico/api/seleccionar_castigo.php', {
+            await fetch(BASE_URL + 'api/seleccionar_castigo.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ castigo_id: id })
@@ -192,7 +195,7 @@ foreach ($puntajes as $idx => $p) {
     async function obtenerEstadoCastigo() {
         try {
             const res = await fetch(
-                '/juego-biblico/api/estado_castigo.php?partida_id=' + PARTIDA_ID +
+                BASE_URL + 'api/estado_castigo.php?partida_id=' + PARTIDA_ID +
                 '&jugador_id=' + JUGADOR_ID
             );
             const data = await res.json();
@@ -209,7 +212,6 @@ foreach ($puntajes as $idx => $p) {
             // ── Castigo ya asignado ──────────────────────────
             if (data.estado === 'asignado') {
                 if (pollInterval) clearInterval(pollInterval);
-                detenerConfeti();
                 if (data.soy_perdedor) {
                     renderizarSiCambio('asignado-perdedor', () => {
                         zona.innerHTML = `
@@ -240,7 +242,6 @@ foreach ($puntajes as $idx => $p) {
                 // --- Votación rechazada ---
                 if (data.decision === 'rechazado') {
                     if (pollInterval) clearInterval(pollInterval);
-                    detenerConfeti();
                     renderizarSiCambio('rechazado', () => {
                         zona.innerHTML = `
                         <div class="alerta animar-entrar" style="margin-top:2rem">
@@ -252,7 +253,6 @@ foreach ($puntajes as $idx => $p) {
 
                 // --- Votación aprobada → eligiendo castigo ---
                 if (data.decision === 'aprobado') {
-                    detenerConfeti();
                     if (data.es_ganador) {
                         // Clave estable: no cambia aunque el servidor repita los mismos castigos
                         renderizarSiCambio('aprobado-ganador-eligiendo', () => {
@@ -287,8 +287,6 @@ foreach ($puntajes as $idx => $p) {
 
                 // --- Votación pendiente ---
                 if (data.decision === 'pendiente') {
-                    detenerConfeti();
-
                     if (data.es_ganador && !data.ya_voto) {
                         // Clave incluye conteo para refrescar el contador sin parpadear botones
                         renderizarSiCambio(`pendiente-votar-${data.votos_si}-${data.votos_no}`, () => {

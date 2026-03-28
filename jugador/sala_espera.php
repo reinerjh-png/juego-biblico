@@ -51,8 +51,8 @@ $companeros = $stmtC->fetchAll(PDO::FETCH_COLUMN);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sala de Espera — <?= NOMBRE_APP ?></title>
-    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css">
-    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/jugador.css">
+    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css?v=<?= VERSION_APP ?>">
+    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/jugador.css?v=<?= VERSION_APP ?>">
 </head>
 <body data-jugador-id="<?= $jugId ?>" data-partida-id="<?= $partId ?>">
 
@@ -86,21 +86,22 @@ $companeros = $stmtC->fetchAll(PDO::FETCH_COLUMN);
     </div>
 </main>
 
-<script src="<?= RUTA_BASE ?>assets/js/polling.js"></script>
+<script src="<?= RUTA_BASE ?>assets/js/polling.js?v=<?= VERSION_APP ?>"></script>
 <script>
     'use strict';
     document.addEventListener('DOMContentLoaded', function () {
         const JUGADOR_ID = parseInt(document.body.dataset.jugadorId, 10);
         const PARTIDA_ID = parseInt(document.body.dataset.partidaId, 10);
-        const URL_ESTADO = '/juego-biblico/api/estado_juego.php?partida_id=' + PARTIDA_ID + '&jugador_id=' + JUGADOR_ID;
+        const BASE_URL = '<?= RUTA_BASE ?>';
+        const URL_ESTADO = BASE_URL + 'api/estado_juego.php?partida_id=' + PARTIDA_ID + '&jugador_id=' + JUGADOR_ID;
 
         Polling.iniciar(URL_ESTADO, function(datos) {
             if (!datos) return;
             
             if (datos.estado === 'en_juego') {
-                window.location.href = '/juego-biblico/jugador/pregunta.php';
+                window.location.href = BASE_URL + 'jugador/pregunta.php';
             } else if (datos.estado === 'finalizada' || datos.estado === 'cancelada') {
-                window.location.href = '/juego-biblico/index.php';
+                window.location.href = BASE_URL + 'index.php';
             }
         }, <?= POLLING_ESPERA_MS ?>);
     });

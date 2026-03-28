@@ -46,16 +46,16 @@ if ($totalPreguntas < MIN_PREGUNTAS) {
 if ($partida['estado'] === 'esperando') {
     // Activar primera pregunta
     $stmtPrim = $db->prepare("
-        SELECT id FROM preguntas WHERE partida_id = ? ORDER BY orden ASC LIMIT 1
+        SELECT id, orden FROM preguntas WHERE partida_id = ? ORDER BY orden ASC LIMIT 1
     ");
     $stmtPrim->execute([$partidaId]);
     $primeraPregunta = $stmtPrim->fetch();
 
     if ($primeraPregunta) {
         $db->prepare("UPDATE preguntas SET estado='activa' WHERE id=?")->execute([$primeraPregunta['id']]);
-        $db->prepare("UPDATE partidas SET estado='en_juego', pregunta_actual=1 WHERE id=?")->execute([$partidaId]);
+        $db->prepare("UPDATE partidas SET estado='en_juego', pregunta_actual=? WHERE id=?")->execute([$primeraPregunta['orden'], $partidaId]);
         $partida['estado']          = 'en_juego';
-        $partida['pregunta_actual'] = 1;
+        $partida['pregunta_actual'] = $primeraPregunta['orden'];
     }
 }
 
@@ -67,8 +67,8 @@ $puntajes = obtenerPuntajesPorPartida($partidaId);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sala de Control — <?= NOMBRE_APP ?></title>
-    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css">
-    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/admin.css">
+    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css?v=<?= VERSION_APP ?>">
+    <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/admin.css?v=<?= VERSION_APP ?>">
 </head>
 <body class="pagina-admin" data-partida-id="<?= $partidaId ?>">
 
@@ -150,7 +150,7 @@ $puntajes = obtenerPuntajesPorPartida($partidaId);
 
 <div id="contenedor-toasts"></div>
 
-<script src="<?= RUTA_BASE ?>assets/js/polling.js"></script>
-<script src="<?= RUTA_BASE ?>assets/js/admin_sala.js"></script>
+<script src="<?= RUTA_BASE ?>assets/js/polling.js?v=<?= VERSION_APP ?>"></script>
+<script src="<?= RUTA_BASE ?>assets/js/admin_sala.js?v=<?= VERSION_APP ?>"></script>
 </body>
 </html>

@@ -4,11 +4,13 @@
 -- Compatible con MySQL 5.7+ / MariaDB 10.3+
 -- ══════════════════════════════════════════════════════════════
 
-CREATE DATABASE IF NOT EXISTS `trivia_biblica`
-    CHARACTER SET utf8mb4
-    COLLATE utf8mb4_unicode_ci;
+-- En hostings compartidos como InfinityFree, no tienes permiso para crear la base de datos
+-- con SQL. Debes crearla desde el Panel de Control y luego seleccionar esa BD antes de importar.
+-- CREATE DATABASE IF NOT EXISTS `trivia_biblica`
+--     CHARACTER SET utf8mb4
+--     COLLATE utf8mb4_unicode_ci;
 
-USE `trivia_biblica`;
+-- USE `trivia_biblica`;
 
 -- ──────────────────────────────────────────────────────────────
 -- TABLA: partidas (sesiones de juego)

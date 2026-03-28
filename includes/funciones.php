@@ -191,10 +191,10 @@ function obtenerEstadoJuego(int $partidaId, int $jugadorId): array {
         // Obtener pregunta activa
         $stmt2 = $db->prepare("
             SELECT * FROM preguntas 
-            WHERE partida_id = ? AND orden = ? AND estado = 'activa'
+            WHERE partida_id = ? AND estado = 'activa'
             LIMIT 1
         ");
-        $stmt2->execute([$partidaId, $partida['pregunta_actual']]);
+        $stmt2->execute([$partidaId]);
         $pregunta = $stmt2->fetch();
 
         if ($pregunta) {

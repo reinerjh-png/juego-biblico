@@ -19,16 +19,20 @@ define('DB_CHARSET',  'utf8mb4');
 // Cambiar antes de desplegar en producción
 // ──────────────────────────────────────────────────────────────
 define('ADMIN_USUARIO', 'admin');
-// Hash generado con: password_hash('bibliasagrada2024', PASSWORD_DEFAULT)
-define('ADMIN_CLAVE_HASH', '$2y$10$pwWfRBbCDUAm.IV0/dcICeD96ylauBg55UtCfmCpx/i1xGYsb4oOm');
-// Contraseña por defecto: "bibliasagrada2024" — CAMBIAR EN PRODUCCIÓN
+// Hash generado con: password_hash('CASADEDIOS', PASSWORD_DEFAULT)
+define('ADMIN_CLAVE_HASH', '$2y$10$A.TKKEW55DAk5kCI8MbO4OVtmCU9U6Fk8JKMZiF1813WHAh64EtTa');
+// Contraseña por defecto: "CASADEDIOS" — CAMBIAR EN PRODUCCIÓN
 
 // ──────────────────────────────────────────────────────────────
 // CONFIGURACIÓN GENERAL
 // ──────────────────────────────────────────────────────────────
 define('NOMBRE_APP',        '¿Cuánto Sabes de la Biblia?');
-define('VERSION_APP',       '1.0.0');
-define('RUTA_BASE',         '/juego-biblico/');
+define('VERSION_APP',       '1.0.1'); // Caché buster para estáticos.
+// Detectar si estamos en local (XAMPP subcarpeta) o en producción (InfinityFree raíz)
+$uri = $_SERVER['REQUEST_URI'] ?? '';
+$esLocal = (strpos($uri, '/juego-biblico/') === 0 || strpos($uri, '\\juego-biblico\\') === 0);
+
+define('RUTA_BASE',         $esLocal ? '/juego-biblico/' : '/');
 define('RUTA_UPLOADS',      __DIR__ . '/../uploads/imagenes_preguntas/');
 define('URL_UPLOADS',       RUTA_BASE . 'uploads/imagenes_preguntas/');
 

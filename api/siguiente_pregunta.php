@@ -39,13 +39,16 @@ if ($partida['pregunta_actual'] > 0) {
        ->execute([$partidaId, $partida['pregunta_actual']]);
 }
 
-$siguiente = $partida['pregunta_actual'] + 1;
+// Buscar siguiente pregunta
+$stmtS = $db->prepare("SELECT id, orden FROM preguntas WHERE partida_id = ? AND orden > ? ORDER BY orden ASC LIMIT 1");
+$stmtS->execute([$partidaId, $partida['pregunta_actual']]);
+$prox = $stmtS->fetch();
 
-// ¿Quedan preguntas?
-if ($siguiente <= $partida['total_preguntas']) {
+if ($prox) {
+    $siguiente = $prox['orden'];
     // Activar siguiente
-    $db->prepare("UPDATE preguntas SET estado = 'activa' WHERE partida_id = ? AND orden = ?")
-       ->execute([$partidaId, $siguiente]);
+    $db->prepare("UPDATE preguntas SET estado = 'activa' WHERE id = ?")
+       ->execute([$prox['id']]);
        
     // Actualizar partida
     $db->prepare("UPDATE partidas SET pregunta_actual = ? WHERE id = ?")
