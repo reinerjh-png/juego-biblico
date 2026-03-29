@@ -173,6 +173,22 @@ document.addEventListener('DOMContentLoaded', function () {
             fila.className = 'fila-respuesta' + (resp.es_ganadora ? ' es-ganadora' : '');
             fila.id = idElem;
 
+            // Renderizar contenido según tipo
+            let contenidoHtml = '';
+            if (resp.contenido_tipo === 'imagen' && resp.contenido_display && resp.contenido_display.startsWith('data:image/')) {
+                contenidoHtml = `
+                    <div class="respuesta-imagen-container">
+                        <img src="${resp.contenido_display}" 
+                             alt="Imagen enviada por ${resp.nickname}"
+                             class="respuesta-imagen-thumb"
+                             onclick="abrirImagenCompleta(this.src, '${resp.nickname}')"
+                             title="Clic para ver en tamaño completo">
+                        <span style="font-size:0.75rem;color:var(--texto-tenue);display:block;margin-top:0.25rem">📷 Imagen enviada — clic para ampliar</span>
+                    </div>`;
+            } else {
+                contenidoHtml = `<div class="respuesta-contenido">${resp.contenido_display}</div>`;
+            }
+
             fila.innerHTML = `
                 <div>
                     <span class="respuesta-nickname">${resp.nickname}</span>
@@ -187,7 +203,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     title="Seleccionar como ganador">
                     🏆 Ganador
                 </button>` : ''}
-                <div class="respuesta-contenido">${resp.contenido_display}</div>
+                ${contenidoHtml}
             `;
 
             tabla.insertBefore(fila, tabla.firstChild);
@@ -316,3 +332,38 @@ document.addEventListener('DOMContentLoaded', function () {
     // Iniciar
     init();
 });
+
+// ──────────────────────────────────────────────────────
+// LIGHTBOX GLOBAL — abrir imagen a tamaño completo
+// ──────────────────────────────────────────────────────
+window.abrirImagenCompleta = function(src, nickname) {
+    const existing = document.getElementById('imagen-lightbox');
+    if (existing) existing.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'imagen-lightbox';
+    overlay.className = 'imagen-lightbox-overlay';
+    overlay.innerHTML = `
+        <button class="imagen-lightbox-close" title="Cerrar">\u2715</button>
+        <img src="${src}" alt="Respuesta de ${nickname}">
+        <p class="imagen-lightbox-caption">\uD83D\uDCF7 Imagen de <strong>${nickname}</strong> \u2014 clic fuera para cerrar</p>
+    `;
+
+    overlay.addEventListener('click', function(e) {
+        if (e.target === overlay || e.target.classList.contains('imagen-lightbox-close')) {
+            overlay.style.opacity = '0';
+            overlay.style.transition = 'opacity 0.2s ease';
+            setTimeout(() => overlay.remove(), 200);
+        }
+    });
+
+    const onKey = function(e) {
+        if (e.key === 'Escape') {
+            overlay.remove();
+            document.removeEventListener('keydown', onKey);
+        }
+    };
+    document.addEventListener('keydown', onKey);
+
+    document.body.appendChild(overlay);
+};

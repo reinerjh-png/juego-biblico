@@ -67,18 +67,24 @@ if ($esAdmin && $estado['estado'] === 'en_juego' && $estado['pregunta_id']) {
         // Recortar la precisión de la hora para visualización (solo 3 digitos de milisegundos)
         $hora = substr($r['hora_full'], 0, 12); 
         
-        $contenido = htmlspecialchars($r['contenido']);
+        $contenidoTipo = 'texto'; // 'texto' | 'imagen'
+        $contenido = '';
         
-        // Si es opción múltiple, buscar texto
-        if ($estado['tipo'] === 'opcion_multiple' && is_numeric($r['contenido'])) {
+        // Si es imagen base64, enviar sin escapar (base64 no tiene chars HTML peligrosos)
+        if (str_starts_with($r['contenido'] ?? '', 'data:image/')) {
+            $contenido     = $r['contenido'];
+            $contenidoTipo = 'imagen';
+        } elseif ($estado['tipo'] === 'opcion_multiple' && is_numeric($r['contenido'])) {
+            // Si es opción múltiple, buscar texto
             $stmtOp = $db->prepare("SELECT texto, es_correcta FROM opciones WHERE id = ?");
             $stmtOp->execute([$r['contenido']]);
             $op = $stmtOp->fetch();
             if ($op) {
-                // Mostrar si la opción que eligió era la correcta
                 $marca = $op['es_correcta'] ? ' <span style="color:var(--exito)">[✓ Correcta]</span>' : '';
                 $contenido = htmlspecialchars($op['texto']) . $marca;
             }
+        } else {
+            $contenido = htmlspecialchars($r['contenido']);
         }
         
         $respuestasData[] = [
@@ -90,6 +96,7 @@ if ($esAdmin && $estado['estado'] === 'en_juego' && $estado['pregunta_id']) {
             'color_hex'         => $r['color_hex'],
             'hora_envio'        => $hora,
             'contenido_display' => $contenido,
+            'contenido_tipo'    => $contenidoTipo,
             'es_ganadora'       => (bool)$r['es_ganadora']
         ];
     }

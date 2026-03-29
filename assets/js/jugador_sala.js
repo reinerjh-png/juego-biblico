@@ -337,16 +337,19 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (yaRespondio) return;
                     
                     const previewImg = document.getElementById('camera-preview-img');
-                    if (!previewImg || !previewImg.src) {
+                    if (!previewImg || !previewImg.src || !previewImg.src.startsWith('data:')) {
                         mostrarToast('Por favor selecciona una imagen', 'error');
                         return;
                     }
                     
                     btnEnviarImg.disabled = true;
                     if (btnRetomar) btnRetomar.disabled = true;
+                    btnEnviarImg.textContent = '⏳ Enviando...';
                     
-                    // Send as text with [IMG] prefix to indicate it was an image response
-                    enviarRespuesta(null, '[IMG] Respuesta con imagen enviada', datos.pregunta_id);
+                    // Compress image before sending to keep payload small
+                    comprimirImagenBase64(previewImg.src, 800, 0.72, function(base64Comprimido) {
+                        enviarRespuesta(null, base64Comprimido, datos.pregunta_id);
+                    });
                 });
             }
         }
@@ -467,6 +470,37 @@ document.addEventListener('DOMContentLoaded', function () {
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#039;');
+    }
+
+    // ──────────────────────────────────────────────────
+    // COMPRIMIR IMAGEN BASE64 ANTES DE ENVIAR
+    // ──────────────────────────────────────────────────
+    function comprimirImagenBase64(srcBase64, maxAncho, calidad, callback) {
+        const img = new Image();
+        img.onload = function () {
+            const canvas = document.createElement('canvas');
+            let ancho = img.width;
+            let alto  = img.height;
+
+            // Reducir si es muy grande
+            if (ancho > maxAncho) {
+                alto  = Math.round(alto * maxAncho / ancho);
+                ancho = maxAncho;
+            }
+
+            canvas.width  = ancho;
+            canvas.height = alto;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, ancho, alto);
+
+            const base64 = canvas.toDataURL('image/jpeg', calidad);
+            callback(base64);
+        };
+        img.onerror = function() {
+            // Si falla, enviar original
+            callback(srcBase64);
+        };
+        img.src = srcBase64;
     }
 
     // Iniciar

@@ -45,6 +45,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $mensaje = 'Partida reiniciada. Lista en sala de espera.';
         }
     }
+
+    if ($accion === 'revancha') {
+        $idRev = (int)($_POST['partida_id'] ?? 0);
+        if ($idRev > 0) {
+            $db = obtenerConexion();
+            // Resetear estado de la partida
+            $db->prepare("UPDATE partidas SET estado = 'esperando', pregunta_actual = 0 WHERE id = ?")->execute([$idRev]);
+            // Resetear preguntas al estado pendiente
+            $db->prepare("UPDATE preguntas SET estado = 'pendiente' WHERE partida_id = ?")->execute([$idRev]);
+            // Limpiar respuestas (CASCADE limpia puntuacion también si hay FK, sino manual)
+            $db->prepare("DELETE r FROM respuestas r JOIN preguntas p ON r.pregunta_id = p.id WHERE p.partida_id = ?")->execute([$idRev]);
+            // Limpiar puntuaciones
+            $db->prepare("DELETE FROM puntuacion WHERE partida_id = ?")->execute([$idRev]);
+            // Limpiar castigos asignados
+            $db->prepare("DELETE FROM castigos_asignados WHERE partida_id = ?")->execute([$idRev]);
+            // Limpiar votos de castigo
+            $db->prepare("DELETE FROM votos_castigo WHERE partida_id = ?")->execute([$idRev]);
+            // Limpiar jugadores para que puedan unirse de nuevo
+            $db->prepare("DELETE FROM jugadores WHERE partida_id = ?")->execute([$idRev]);
+            $mensaje = '¡Revancha lista! Los jugadores pueden unirse de nuevo con el mismo código.';
+        }
+    }
 }
 
 $db = obtenerConexion();
@@ -195,6 +217,14 @@ $partidas = $db->query("
                                    class="btn btn-contorno" style="padding:0.35rem 0.75rem;font-size:0.8rem">
                                     🏆 Resultados
                                 </a>
+                                <form method="POST" style="display:inline"
+                                      onsubmit="return confirm('¿Iniciar revancha? Se borrarán los puntajes y respuestas. Las preguntas y grupos se mantienen.')">
+                                    <input type="hidden" name="accion" value="revancha">
+                                    <input type="hidden" name="partida_id" value="<?= $p['id'] ?>">
+                                    <button type="submit" class="btn btn-dorado" style="padding:0.35rem 0.75rem;font-size:0.8rem">
+                                        🔁 Revancha
+                                    </button>
+                                </form>
                             <?php endif; ?>
 
                             <?php if ($p['estado'] === 'en_juego'): ?>

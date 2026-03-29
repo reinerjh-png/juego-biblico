@@ -71,7 +71,16 @@ if ($preg['tipo'] === 'opcion_multiple') {
     if (empty($contenido)) {
         respuestaJson(['exito' => false, 'mensaje' => 'La respuesta no puede estar vacía']);
     }
-    $contenidoFinal = limpiarTexto($contenido);
+    // Si es imagen en base64, guardar directamente (no pasar por limpiarTexto)
+    if ($preg['tipo'] === 'imagen' && str_starts_with($contenido, 'data:image/')) {
+        // Validar que sea realmente un base64 de imagen (jpeg/png/webp) y nada más
+        if (!preg_match('/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+=*$/', $contenido)) {
+            respuestaJson(['exito' => false, 'mensaje' => 'Formato de imagen no válido']);
+        }
+        $contenidoFinal = $contenido; // guardar base64 tal cual
+    } else {
+        $contenidoFinal = limpiarTexto($contenido);
+    }
 }
 
 // Usar el tiempo exacto del SERVIDOR para prevenir formato inválido y fraudes.
