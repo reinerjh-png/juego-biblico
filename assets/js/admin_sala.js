@@ -40,7 +40,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (datos.estado === 'finalizada') {
             Polling.detener();
             // Redirigir automáticamente a resultados si el juego terminó de forma externa
-            window.location.href = BASE_URL + 'admin/resultados.php';
+            window.location.href = BASE_URL + 'admin/resultados.php?partida_id=' + PARTIDA_ID;
             return;
         }
 
@@ -289,7 +289,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (actual >= total) {
             btn.textContent = '🏁 Ver Resultados Finales';
             btn.onclick = function () {
-                window.location.href = BASE_URL + 'admin/resultados.php';
+                window.location.href = BASE_URL + 'admin/resultados.php?partida_id=' + PARTIDA_ID;
             };
         }
     }
