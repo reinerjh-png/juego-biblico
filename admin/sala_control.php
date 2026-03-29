@@ -149,22 +149,18 @@ $puntajes = obtenerPuntajesPorPartida($partidaId);
 <div class="bottom-action-bar" id="bottom-bar">
     <form method="POST" style="display:contents" onsubmit="return confirm('¿Cancelar esta partida?')">
         <input type="hidden" name="accion" value="cancelar_partida">
-        <button type="submit" class="btn btn-peligro" style="flex:0.7;font-size:0.85rem">
+        <button type="submit" class="btn btn-peligro" style="padding:0.6rem 1rem;font-size:0.8rem;min-width:120px">
             ⛔ Cancelar
         </button>
     </form>
     <button id="btn-siguiente-pregunta-mobile" class="btn btn-dorado" style="display:none;flex:1;font-size:0.85rem">
         Siguiente →
     </button>
-    <button id="btn-ver-resultados-mobile" class="btn btn-exito" style="display:none;flex:1;font-size:0.85rem">
-        🏁 Resultados
-    </button>
 </div>
 
 <!-- Desktop-only buttons (hidden on mobile, controlled by JS) -->
 <div style="display:none">
     <button id="btn-siguiente-pregunta">Siguiente Pregunta →</button>
-    <button id="btn-ver-resultados">🏁 Ver Resultados</button>
 </div>
 
 <div id="contenedor-toasts"></div>
@@ -181,45 +177,28 @@ if (isMobile) {
     if (desktopCancel) desktopCancel.style.display = 'none';
 }
 
-// Mirror desktop button visibility to mobile buttons
+// Mirror desktop button visibility/text/state to mobile button
 const observer = new MutationObserver(function() {
-    const btnSig = document.getElementById('btn-siguiente-pregunta');
-    const btnRes = document.getElementById('btn-ver-resultados');
+    const btnSig  = document.getElementById('btn-siguiente-pregunta');
     const btnSigM = document.getElementById('btn-siguiente-pregunta-mobile');
-    const btnResM = document.getElementById('btn-ver-resultados-mobile');
-    
     if (btnSig && btnSigM) {
         btnSigM.style.display = btnSig.style.display === 'none' ? 'none' : 'flex';
-        btnSigM.disabled = btnSig.disabled;
-        btnSigM.textContent = btnSig.textContent;
-    }
-    if (btnRes && btnResM) {
-        btnResM.style.display = btnRes.style.display === 'none' ? 'none' : 'flex';
+        btnSigM.disabled      = btnSig.disabled;
+        btnSigM.textContent   = btnSig.textContent;
     }
 });
 
-// Observe both hidden buttons for style/attribute changes
-['btn-siguiente-pregunta', 'btn-ver-resultados'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) {
-        observer.observe(el, { attributes: true, attributeFilter: ['style', 'disabled'] });
-    }
-});
+const btnSigHidden = document.getElementById('btn-siguiente-pregunta');
+if (btnSigHidden) {
+    observer.observe(btnSigHidden, { attributes: true, attributeFilter: ['style', 'disabled'] });
+}
 
-// Mobile button click handlers
+// Mobile button click handler
 const btnSigM = document.getElementById('btn-siguiente-pregunta-mobile');
 if (btnSigM) {
     btnSigM.addEventListener('click', function() {
         const btnSig = document.getElementById('btn-siguiente-pregunta');
         if (btnSig) btnSig.click();
-    });
-}
-
-const btnResM = document.getElementById('btn-ver-resultados-mobile');
-if (btnResM) {
-    btnResM.addEventListener('click', function() {
-        const btnRes = document.getElementById('btn-ver-resultados');
-        if (btnRes) btnRes.click();
     });
 }
 </script>

@@ -85,8 +85,8 @@ foreach ($puntajes as $idx => $p) {
             confeti.style.animationDelay = Math.random() * 2 + 's';
             container.appendChild(confeti);
         }
-        // Desvanecer el confeti después de 7 segundos de celebración
-        setTimeout(detenerConfeti, 7000);
+        // Desvanecer el confeti para que la celebración dure exactamente 7 segundos en total
+        setTimeout(detenerConfeti, 6200);
     }
     crearConfeti();
 </script>

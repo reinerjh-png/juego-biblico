@@ -667,16 +667,18 @@ a:hover { color: var(--dorado-claro); }
     background: linear-gradient(180deg, rgba(10,10,15,0) 0%, var(--fondo-principal) 20%);
     padding: calc(var(--spacing-md) + var(--safe-bottom)) var(--spacing-md) var(--safe-bottom);
     gap: 0.75rem;
-    justify-content: stretch;
+    justify-content: center; /* Centrar los botones */
+    align-items: center;
   }
 
   .bottom-action-bar .btn {
-    flex: 1;
+    flex: initial; /* No forzar a ocupar todo el espacio */
+    min-width: 140px; /* Tamaño mínimo razonable */
   }
 
   /* Add bottom padding to body when bottom bar is present */
   body.has-bottom-bar {
-    padding-bottom: calc(80px + var(--safe-bottom));
+    padding-bottom: calc(90px + var(--safe-bottom));
   }
 }
 

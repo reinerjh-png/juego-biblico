@@ -27,7 +27,7 @@ define('ADMIN_CLAVE_HASH', '$2y$10$A.TKKEW55DAk5kCI8MbO4OVtmCU9U6Fk8JKMZiF1813WH
 // CONFIGURACIÓN GENERAL
 // ──────────────────────────────────────────────────────────────
 define('NOMBRE_APP',        '¿Cuánto Sabes de la Biblia?');
-define('VERSION_APP',       '1.0.1'); // Caché buster para estáticos.
+define('VERSION_APP',       '1.0.3'); // Caché buster para estáticos.
 // Detectar si estamos en local (XAMPP subcarpeta) o en producción (InfinityFree raíz)
 $uri = $_SERVER['REQUEST_URI'] ?? '';
 $esLocal = (strpos($uri, '/juego-biblico/') === 0 || strpos($uri, '\\juego-biblico\\') === 0);

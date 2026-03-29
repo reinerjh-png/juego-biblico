@@ -55,25 +55,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $mensaje = 'Castigo asignado correctamente.';
     }
 
-    if ($accion === 'revancha') {
-        // Resetear estado de la partida
-        $db->prepare("UPDATE partidas SET estado = 'esperando', pregunta_actual = 0 WHERE id = ?")->execute([$partidaId]);
-        // Resetear preguntas al estado pendiente
-        $db->prepare("UPDATE preguntas SET estado = 'pendiente' WHERE partida_id = ?")->execute([$partidaId]);
-        // Limpiar respuestas
-        $db->prepare("DELETE r FROM respuestas r JOIN preguntas p ON r.pregunta_id = p.id WHERE p.partida_id = ?")->execute([$partidaId]);
-        // Limpiar puntuaciones
-        $db->prepare("DELETE FROM puntuacion WHERE partida_id = ?")->execute([$partidaId]);
-        // Limpiar castigos asignados
-        $db->prepare("DELETE FROM castigos_asignados WHERE partida_id = ?")->execute([$partidaId]);
-        // Limpiar votos de castigo
-        $db->prepare("DELETE FROM votos_castigo WHERE partida_id = ?")->execute([$partidaId]);
-        // Limpiar jugadores para que puedan unirse de nuevo
-        $db->prepare("DELETE FROM jugadores WHERE partida_id = ?")->execute([$partidaId]);
-        // Redirigir al control de sala
-        header('Location: ' . RUTA_BASE . 'admin/sala_control.php?partida_id=' . $partidaId);
-        exit;
-    }
 }
 
 // Verificar si ya hay castigo asignado
@@ -241,14 +222,11 @@ $castigoAsignado = $stmtCaExiste->fetch();
         <div style="font-size:2.5rem;margin-bottom:0.75rem">🔁</div>
         <h3 style="margin:0 0 0.5rem;color:var(--dorado)">¿Quieren otra ronda?</h3>
         <p style="color:var(--texto-secundario);margin-bottom:1.25rem;font-size:0.95rem">
-            Se mantienen las mismas preguntas y grupos. Se borran los puntajes y respuestas.
+            Se guardará la configuración y las preguntas, dándote un nuevo código de sala para que otros jueguen o para guardar para después.
         </p>
-        <form method="POST" onsubmit="return confirm('¿Iniciar revancha? Se borrarán los puntajes y respuestas anteriores. Los jugadores deberán unirse con el mismo código.');">
-            <input type="hidden" name="accion" value="revancha">
-            <button type="submit" class="btn btn-dorado btn-grande" style="font-size:1.1rem;padding:0.85rem 2.5rem">
-                🔁 Jugar de Nuevo (Revancha)
-            </button>
-        </form>
+        <a href="<?= RUTA_BASE ?>admin/crear_grupos.php?clonar_de=<?= $partidaId ?>" class="btn btn-dorado btn-grande" style="font-size:1.1rem;padding:0.85rem 2.5rem;display:inline-block">
+            🔁 Reutilizar Preguntas (Otra Partida)
+        </a>
     </div>
 
     <?php endif; ?> <!-- Cierre de !empty($puntajes) -->

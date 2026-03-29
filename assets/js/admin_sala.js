@@ -26,14 +26,6 @@ document.addEventListener('DOMContentLoaded', function () {
         if (btnSiguiente) {
             btnSiguiente.addEventListener('click', avanzarPregunta);
         }
-
-        // Botón de ver resultados
-        const btnResultados = document.getElementById('btn-ver-resultados');
-        if (btnResultados) {
-            btnResultados.addEventListener('click', function () {
-                window.location.href = BASE_URL + 'admin/resultados.php';
-            });
-        }
     }
 
     // ──────────────────────────────────────────────────
@@ -47,7 +39,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (datos.estado === 'finalizada') {
             Polling.detener();
-            mostrarBotonResultados();
+            // Redirigir automáticamente a resultados si el juego terminó de forma externa
+            window.location.href = BASE_URL + 'admin/resultados.php';
             return;
         }
 
@@ -262,7 +255,8 @@ document.addEventListener('DOMContentLoaded', function () {
             const datos = await resp.json();
             if (datos.exito) {
                 if (datos.juego_finalizado) {
-                    mostrarBotonResultados();
+                    // El botón ya muestra "Ver Resultados Finales" via mostrarBotonSiguiente()
+                    // No se requiere acción adicional
                 }
             } else {
                 mostrarToast(datos.mensaje || 'Error', 'error');
@@ -306,12 +300,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const zona = document.getElementById('zona-ganador-admin');
         if (zona) zona.style.display = 'none';
-    }
-
-    function mostrarBotonResultados() {
-        const btn = document.getElementById('btn-ver-resultados');
-        if (btn) btn.style.display = 'flex';
-        Polling.detener();
     }
 
     function actualizarPuntajes(puntajes) {

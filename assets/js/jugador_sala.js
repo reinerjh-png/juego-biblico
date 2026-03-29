@@ -346,8 +346,16 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (btnRetomar) btnRetomar.disabled = true;
                     btnEnviarImg.textContent = '⏳ Enviando...';
                     
-                    // Compress image before sending to keep payload small
-                    comprimirImagenBase64(previewImg.src, 800, 0.72, function(base64Comprimido) {
+                    // Compress image before sending to keep payload small (must fit in MEDIUMTEXT column)
+                    comprimirImagenBase64(previewImg.src, 500, 0.60, function(base64Comprimido) {
+                        // Safety check: warn if still too large (>200KB base64 = ~150KB image)
+                        if (base64Comprimido.length > 200000) {
+                            mostrarToast('La imagen es demasiado grande. Intenta con una foto m\u00e1s peque\u00f1a.', 'error');
+                            btnEnviarImg.disabled = false;
+                            btnEnviarImg.textContent = '\u2705 Enviar';
+                            if (btnRetomar) btnRetomar.disabled = false;
+                            return;
+                        }
                         enviarRespuesta(null, base64Comprimido, datos.pregunta_id);
                     });
                 });

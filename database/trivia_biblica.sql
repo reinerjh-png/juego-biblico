@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS `respuestas` (
     `pregunta_id`  INT          NOT NULL,
     `jugador_id`   INT          NOT NULL,
     `grupo_id`     INT          NOT NULL,
-    `contenido`    TEXT         DEFAULT NULL,
+    `contenido`    MEDIUMTEXT   DEFAULT NULL,
     `hora_envio`   DATETIME(3)  DEFAULT NULL,
     `es_ganadora`  TINYINT(1)   DEFAULT 0,
     PRIMARY KEY (`id`),
