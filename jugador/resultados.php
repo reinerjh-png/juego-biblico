@@ -17,9 +17,14 @@ $jugId    = $sesion['jugador_id'];
 $partId   = $sesion['partida_id'];
 $grupoId  = $sesion['grupo_id'];
 
-// Obtener detalles de la partida
-$stmtP = $db->prepare("SELECT estado, codigo_sala FROM partidas WHERE id = ?");
-$stmtP->execute([$partId]);
+// Obtener detalles de la partida y verificar jugador activo
+$stmtP = $db->prepare("
+    SELECT p.estado, p.codigo_sala
+    FROM partidas p
+    JOIN jugadores j ON j.partida_id = p.id AND j.id = ? AND j.activo = 1
+    WHERE p.id = ?
+");
+$stmtP->execute([$jugId, $partId]);
 $partida = $stmtP->fetch();
 
 if (!$partida || $partida['estado'] === 'cancelada') {
@@ -27,16 +32,27 @@ if (!$partida || $partida['estado'] === 'cancelada') {
     redirigir('index.php');
 }
 
-// Si la partida sigue en juego, redirigir a la pregunta (el admin no ha finalizado)
-if ($partida['estado'] === 'en_juego') {
+if ($partida['estado'] === 'esperando') {
+    redirigir('jugador/sala_espera.php');
+} elseif ($partida['estado'] === 'en_juego') {
     redirigir('jugador/pregunta.php');
 }
 
 $puntajes = obtenerPuntajesPorPartida($partId);
+$empate   = analizarEmpatePuntajes($puntajes);
+
+// Calcular posición considerando empates
 $posicionJugador = -1;
-foreach ($puntajes as $idx => $p) {
+$puntosJugador   = 0;
+foreach ($puntajes as $p) {
     if ((int)$p['id'] === $grupoId) {
-        $posicionJugador = $idx + 1;
+        $puntosJugador = (int)$p['total_puntos'];
+        $posicionJugador = 1;
+        foreach ($puntajes as $otro) {
+            if ((int)$otro['total_puntos'] > $puntosJugador) {
+                $posicionJugador++;
+            }
+        }
         break;
     }
 }
@@ -46,6 +62,7 @@ foreach ($puntajes as $idx => $p) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="csrf-token" content="<?= htmlspecialchars(obtenerTokenCsrf(), ENT_QUOTES, 'UTF-8') ?>">
     <title>Resultados Finales — <?= NOMBRE_APP ?></title>
     <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css?v=<?= VERSION_APP ?>">
     <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/jugador.css?v=<?= VERSION_APP ?>">
@@ -94,10 +111,14 @@ foreach ($puntajes as $idx => $p) {
 
 <main class="pagina-resultados-jugador animar-entrar">
     
-    <?php if ($posicionJugador === 1): ?>
+    <?php if ($posicionJugador === 1 && !$empate['empate_primero']): ?>
         <h1 style="font-size:3rem;margin-bottom:0.5rem">🏆</h1>
         <h2 style="color:var(--dorado-claro);font-size:2rem;margin-bottom:1rem">¡FELICIDADES!</h2>
         <p style="font-size:1.1rem;color:var(--blanco-suave)">Tu equipo es el Campeón</p>
+    <?php elseif ($posicionJugador === 1 && $empate['empate_primero']): ?>
+        <h1 style="font-size:3rem;margin-bottom:0.5rem">🤝</h1>
+        <h2 style="color:var(--dorado-claro);font-size:1.8rem;margin-bottom:1rem">¡EMPATE EN EL 1.º LUGAR!</h2>
+        <p style="font-size:1.1rem;color:var(--blanco-suave)">Tu equipo compartió el primer puesto</p>
     <?php else: ?>
         <h1 style="font-size:3rem;margin-bottom:0.5rem">🌟</h1>
         <h2 style="color:var(--dorado-claro);font-size:1.5rem;margin-bottom:1rem">Juego Terminado</h2>
@@ -154,40 +175,66 @@ foreach ($puntajes as $idx => $p) {
 <script>
     const JUGADOR_ID = <?= $jugId ?>;
     const PARTIDA_ID = <?= $partId ?>;
-    const BASE_URL = '<?= RUTA_BASE ?>';
+    const BASE_URL = '<?= htmlspecialchars(RUTA_BASE, ENT_QUOTES, 'UTF-8') ?>';
+    const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content || '';
     let pollInterval = null;
     let _ultimaClaveUI = null; // Clave del último estado renderizado (evita parpadeo)
 
     // ─── Acciones del jugador ──────────────────────────────────
 
     async function votar(voto) {
+        const btnSi = document.getElementById('btn-votar-si');
+        const btnNo = document.getElementById('btn-votar-no');
         try {
-            const btnSi = document.getElementById('btn-votar-si');
-            const btnNo = document.getElementById('btn-votar-no');
             if (btnSi) btnSi.disabled = true;
             if (btnNo) btnNo.disabled = true;
 
-            await fetch(BASE_URL + 'api/votar_castigo.php', {
+            const resp = await fetch(BASE_URL + 'api/votar_castigo.php', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ voto: voto })
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': CSRF_TOKEN,
+                },
+                body: JSON.stringify({ voto: voto, csrf_token: CSRF_TOKEN })
             });
-            _ultimaClaveUI = null; // forzar re-render tras votar
+            const resData = await resp.json();
+            if (!resData.exito) {
+                if (btnSi) btnSi.disabled = false;
+                if (btnNo) btnNo.disabled = false;
+                alert(resData.mensaje || 'No se pudo registrar el voto.');
+                return;
+            }
+            _ultimaClaveUI = null;
             obtenerEstadoCastigo();
-        } catch(e) {}
+        } catch(e) {
+            if (btnSi) btnSi.disabled = false;
+            if (btnNo) btnNo.disabled = false;
+        }
     }
 
     async function asignarCastigo(id) {
+        const botones = document.querySelectorAll('.btn-elegir-castigo');
         try {
-            document.querySelectorAll('.btn-elegir-castigo').forEach(b => b.disabled = true);
-            await fetch(BASE_URL + 'api/seleccionar_castigo.php', {
+            botones.forEach(b => b.disabled = true);
+            const resp = await fetch(BASE_URL + 'api/seleccionar_castigo.php', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ castigo_id: id })
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': CSRF_TOKEN,
+                },
+                body: JSON.stringify({ castigo_id: id, csrf_token: CSRF_TOKEN })
             });
-            _ultimaClaveUI = null; // forzar re-render tras seleccionar
+            const resData = await resp.json();
+            if (!resData.exito) {
+                botones.forEach(b => b.disabled = false);
+                alert(resData.mensaje || 'No se pudo asignar el castigo.');
+                return;
+            }
+            _ultimaClaveUI = null;
             obtenerEstadoCastigo();
-        } catch(e) {}
+        } catch(e) {
+            botones.forEach(b => b.disabled = false);
+        }
     }
 
     // ─── Polling principal ─────────────────────────────────────
@@ -195,8 +242,7 @@ foreach ($puntajes as $idx => $p) {
     async function obtenerEstadoCastigo() {
         try {
             const res = await fetch(
-                BASE_URL + 'api/estado_castigo.php?partida_id=' + PARTIDA_ID +
-                '&jugador_id=' + JUGADOR_ID
+                BASE_URL + 'api/estado_castigo.php?partida_id=' + PARTIDA_ID
             );
             const data = await res.json();
 
@@ -206,6 +252,17 @@ foreach ($puntajes as $idx => $p) {
             if (!data.con_castigo) {
                 if (pollInterval) clearInterval(pollInterval);
                 zona.innerHTML = '';
+                return;
+            }
+
+            if (data.estado === 'empate') {
+                if (pollInterval) clearInterval(pollInterval);
+                renderizarSiCambio('empate', () => {
+                    zona.innerHTML = `
+                    <div class="alerta alerta-info animar-entrar" style="margin-top:2rem">
+                        🤝 Hubo un empate en el marcador, por lo que no se aplicará castigo automático.
+                    </div>`;
+                });
                 return;
             }
 

@@ -14,11 +14,12 @@ $mensaje = '';
 $error   = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requerirCsrfHtml();
     $accion = $_POST['accion'] ?? '';
 
     if ($accion === 'agregar') {
         $desc = limpiarTexto($_POST['descripcion'] ?? '');
-        if (strlen($desc) < 5) {
+        if (mb_strlen($desc, 'UTF-8') < 5) {
             $error = 'La descripción debe tener al menos 5 caracteres.';
         } else {
             $db->prepare("INSERT INTO castigos (descripcion, activo) VALUES (?, 1)")->execute([$desc]);
@@ -45,9 +46,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($accion === 'editar') {
         $id   = (int)($_POST['castigo_id'] ?? 0);
         $desc = limpiarTexto($_POST['descripcion'] ?? '');
-        if ($id && strlen($desc) >= 5) {
+        if ($id && mb_strlen($desc, 'UTF-8') >= 5) {
             $db->prepare("UPDATE castigos SET descripcion = ? WHERE id = ?")->execute([$desc, $id]);
             $mensaje = 'Castigo actualizado.';
+        } else {
+            $error = 'La descripción debe tener al menos 5 caracteres.';
         }
     }
 }
@@ -92,6 +95,7 @@ $castigos = $db->query("SELECT * FROM castigos ORDER BY activo DESC, id ASC")->f
     <div class="tarjeta" style="margin-bottom:1.5rem">
         <h3 style="margin-bottom:1rem;font-size:1rem">➕ Nuevo Castigo</h3>
         <form method="POST" style="display:flex;gap:0.75rem;flex-wrap:wrap">
+            <?= campoCsrf() ?>
             <input type="hidden" name="accion" value="agregar">
             <input type="text" 
                    name="descripcion" 
@@ -127,6 +131,7 @@ $castigos = $db->query("SELECT * FROM castigos ORDER BY activo DESC, id ASC")->f
             <div class="castigo-acciones">
                 <!-- Toggle activo -->
                 <form method="POST" style="display:inline">
+                    <?= campoCsrf() ?>
                     <input type="hidden" name="accion" value="toggle">
                     <input type="hidden" name="castigo_id" value="<?= $c['id'] ?>">
                     <button type="submit" class="btn btn-contorno" 
@@ -139,13 +144,16 @@ $castigos = $db->query("SELECT * FROM castigos ORDER BY activo DESC, id ASC")->f
                 <!-- Editar inline -->
                 <button type="button" class="btn btn-contorno" 
                         style="padding:0.3rem 0.6rem;font-size:0.8rem"
-                        onclick="editarCastigo(<?= $c['id'] ?>, '<?= htmlspecialchars(addslashes($c['descripcion']), ENT_QUOTES) ?>')"
+                        data-id="<?= $c['id'] ?>"
+                        data-descripcion="<?= htmlspecialchars($c['descripcion'], ENT_QUOTES, 'UTF-8') ?>"
+                        onclick="editarCastigo(this)"
                         title="Editar">
                     ✏️
                 </button>
 
                 <!-- Eliminar -->
                 <form method="POST" style="display:inline" onsubmit="return confirm('¿Eliminar este castigo?')">
+                    <?= campoCsrf() ?>
                     <input type="hidden" name="accion" value="eliminar">
                     <input type="hidden" name="castigo_id" value="<?= $c['id'] ?>">
                     <button type="submit" class="btn" style="padding:0.35rem 0.6rem;font-size:0.8rem;min-height:36px;background:var(--error-suave);color:var(--error);border:1px solid rgba(230,57,70,0.3)">
@@ -164,6 +172,7 @@ $castigos = $db->query("SELECT * FROM castigos ORDER BY activo DESC, id ASC")->f
     <div class="tarjeta" style="width:90%;max-width:480px">
         <h3 style="margin-bottom:1rem">✏️ Editar Castigo</h3>
         <form method="POST">
+            <?= campoCsrf() ?>
             <input type="hidden" name="accion" value="editar">
             <input type="hidden" name="castigo_id" id="editar-castigo-id">
             <div class="grupo-campo">
@@ -178,9 +187,9 @@ $castigos = $db->query("SELECT * FROM castigos ORDER BY activo DESC, id ASC")->f
 </div>
 
 <script>
-function editarCastigo(id, descripcion) {
-    document.getElementById('editar-castigo-id').value = id;
-    document.getElementById('editar-descripcion').value = descripcion;
+function editarCastigo(btn) {
+    document.getElementById('editar-castigo-id').value = btn.dataset.id;
+    document.getElementById('editar-descripcion').value = btn.dataset.descripcion;
     const modal = document.getElementById('modal-editar');
     modal.style.display = 'flex';
 }

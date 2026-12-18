@@ -3,8 +3,8 @@
     Require all denied
 </FilesMatch>
 
-# Permitir sólo imágenes
-<FilesMatch "\.(jpg|jpeg|png|webp|gif)$">
+# Permitir sólo imágenes válidas
+<FilesMatch "\.(jpg|jpeg|png|webp)$">
     Require all granted
 </FilesMatch>
 

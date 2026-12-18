@@ -14,14 +14,23 @@ $mensaje = '';
 $error   = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requerirCsrfHtml();
     $accion = $_POST['accion'] ?? '';
 
     if ($accion === 'eliminar_partida') {
         $idEliminar = (int)($_POST['partida_id'] ?? 0);
         if ($idEliminar > 0) {
             $db = obtenerConexion();
+            $stmtImgs = $db->prepare("SELECT imagen_url FROM preguntas WHERE partida_id = ? AND imagen_url IS NOT NULL");
+            $stmtImgs->execute([$idEliminar]);
+            $imagenes = $stmtImgs->fetchAll(PDO::FETCH_COLUMN);
+
             $stmt = $db->prepare("DELETE FROM partidas WHERE id = ?");
             $stmt->execute([$idEliminar]);
+
+            foreach ($imagenes as $imgUrl) {
+                eliminarImagenSiNoSeUsa($imgUrl);
+            }
             $mensaje = 'Partida eliminada correctamente.';
         }
     }
@@ -40,9 +49,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $idRe = (int)($_POST['partida_id'] ?? 0);
         if ($idRe > 0) {
             $db = obtenerConexion();
-            $db->prepare("UPDATE partidas SET estado = 'esperando', pregunta_actual = 0 WHERE id = ?")->execute([$idRe]);
-            $db->prepare("UPDATE preguntas SET estado = 'inactiva' WHERE partida_id = ?")->execute([$idRe]);
-            $mensaje = 'Partida reiniciada. Lista en sala de espera.';
+            try {
+                $db->beginTransaction();
+                $db->prepare("UPDATE partidas SET estado = 'esperando', pregunta_actual = 0 WHERE id = ?")->execute([$idRe]);
+                $db->prepare("UPDATE preguntas SET estado = 'pendiente' WHERE partida_id = ?")->execute([$idRe]);
+                $db->prepare("DELETE r FROM respuestas r JOIN preguntas p ON p.id = r.pregunta_id WHERE p.partida_id = ?")->execute([$idRe]);
+                $db->prepare("DELETE FROM puntuacion WHERE partida_id = ?")->execute([$idRe]);
+                $db->prepare("DELETE FROM castigos_asignados WHERE partida_id = ?")->execute([$idRe]);
+                $db->prepare("DELETE FROM votos_castigo WHERE partida_id = ?")->execute([$idRe]);
+                $db->prepare("DELETE FROM jugadores WHERE partida_id = ?")->execute([$idRe]);
+                $db->commit();
+                $mensaje = 'Partida reiniciada. Lista en sala de espera.';
+            } catch (Throwable $e) {
+                if ($db->inTransaction()) {
+                    $db->rollBack();
+                }
+                $error = 'No se pudo reiniciar la partida. Intenta nuevamente.';
+            }
         }
     }
 
@@ -88,8 +111,8 @@ $partidas = $db->query("
     </div>
     <nav class="admin-topbar-acciones">
         <a href="<?= RUTA_BASE ?>admin/gestionar_castigos.php">⚡ Castigos</a>
-        <a href="<?= RUTA_BASE ?>admin/login.php?salir=1" 
-           onclick="return confirm('¿Cerrar sesión?')"
+        <a href="<?= RUTA_BASE ?>admin/cerrar_sesion.php"
+           onclick="return confirm('¿Deseas cerrar sesión?')"
            id="btn-cerrar-sesion">🚪 Salir</a>
     </nav>
 </header>
@@ -205,6 +228,7 @@ $partidas = $db->query("
                             <?php if ($p['estado'] === 'en_juego'): ?>
                                 <form method="POST" style="display:inline"
                                       onsubmit="return confirm('¿Cancelar esta partida en curso?')">
+                                    <?= campoCsrf() ?>
                                     <input type="hidden" name="accion" value="cancelar_partida">
                                     <input type="hidden" name="partida_id" value="<?= $p['id'] ?>">
                                     <button type="submit" class="btn btn-peligro" style="padding:0.35rem 0.75rem;font-size:0.8rem">
@@ -214,7 +238,8 @@ $partidas = $db->query("
                             <?php endif; ?>
 
                             <?php if ($p['estado'] === 'cancelada'): ?>
-                                <form method="POST" style="display:inline" onsubmit="return confirm('¿Reiniciar esta partida? Volverá al estado de espera.')">
+                                <form method="POST" style="display:inline" onsubmit="return confirm('¿Reiniciar esta partida? Volverá al estado de espera y se limpiarán puntajes y jugadores anteriores.')">
+                                    <?= campoCsrf() ?>
                                     <input type="hidden" name="accion" value="reiniciar_partida">
                                     <input type="hidden" name="partida_id" value="<?= $p['id'] ?>">
                                     <button type="submit" class="btn btn-exito" style="padding:0.35rem 0.75rem;font-size:0.8rem">
@@ -229,6 +254,7 @@ $partidas = $db->query("
                             <?php if (in_array($p['estado'], ['finalizada', 'cancelada', 'esperando'])): ?>
                                 <form method="POST" style="display:inline"
                                       onsubmit="return confirm('¿Eliminar esta partida? Esta acción no puede deshacerse.')">
+                                    <?= campoCsrf() ?>
                                     <input type="hidden" name="accion" value="eliminar_partida">
                                     <input type="hidden" name="partida_id" value="<?= $p['id'] ?>">
                                     <button type="submit" class="btn" style="padding:0.35rem 0.75rem;font-size:0.8rem;background:var(--error-suave);color:var(--error);border:1px solid rgba(230,57,70,0.3)">

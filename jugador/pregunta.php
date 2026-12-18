@@ -17,14 +17,15 @@ $jugId    = $sesion['jugador_id'];
 $partId   = $sesion['partida_id'];
 $grupoId  = $sesion['grupo_id'];
 
-// Obtener detalles
+// Obtener detalles y verificar que el jugador siga activo
 $stmtP = $db->prepare("
     SELECT p.estado, g.nombre AS nombre_grupo, g.color_hex 
     FROM partidas p
     JOIN grupos g ON g.partida_id = p.id AND g.id = ?
+    JOIN jugadores j ON j.id = ? AND j.partida_id = p.id AND j.activo = 1
     WHERE p.id = ?
 ");
-$stmtP->execute([$grupoId, $partId]);
+$stmtP->execute([$grupoId, $jugId, $partId]);
 $info = $stmtP->fetch();
 
 if (!$info || $info['estado'] === 'cancelada') {
@@ -46,11 +47,12 @@ $estado_inicial = obtenerEstadoJuego($partId, $jugId);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="csrf-token" content="<?= htmlspecialchars(obtenerTokenCsrf(), ENT_QUOTES, 'UTF-8') ?>">
     <title>Juego en Vivo — <?= NOMBRE_APP ?></title>
     <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css?v=<?= VERSION_APP ?>">
     <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/jugador.css?v=<?= VERSION_APP ?>">
 </head>
-<body class="pantalla-pregunta" data-jugador-id="<?= $jugId ?>" data-partida-id="<?= $partId ?>">
+<body class="pantalla-pregunta" data-jugador-id="<?= $jugId ?>" data-partida-id="<?= $partId ?>" data-base-url="<?= htmlspecialchars(RUTA_BASE, ENT_QUOTES, 'UTF-8') ?>">
 
 <!-- Cabecera fija -->
 <header class="cabecera-pregunta">

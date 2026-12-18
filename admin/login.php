@@ -14,16 +14,24 @@ if (adminEstaAutenticado()) {
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $usuario = trim($_POST['usuario'] ?? '');
-    $clave   = $_POST['clave'] ?? '';
+    requerirCsrfHtml();
 
-    if ($usuario === ADMIN_USUARIO && password_verify($clave, ADMIN_CLAVE_HASH)) {
-        iniciarSesionAdmin();
-        redirigir('admin/dashboard.php');
+    $espera = loginBloqueado();
+    if ($espera > 0) {
+        $error = "Demasiados intentos fallidos. Espera {$espera} segundos antes de intentar nuevamente.";
     } else {
-        $error = 'Usuario o contraseña incorrectos.';
-        // Pequeño delay para dificultar ataques de fuerza bruta
-        sleep(1);
+        $usuario = trim($_POST['usuario'] ?? '');
+        $clave   = $_POST['clave'] ?? '';
+
+        if ($usuario === ADMIN_USUARIO && password_verify($clave, ADMIN_CLAVE_HASH)) {
+            limpiarIntentosLogin();
+            iniciarSesionAdmin();
+            redirigir('admin/dashboard.php');
+        } else {
+            registrarIntentoFallidoLogin();
+            $error = 'Usuario o contraseña incorrectos.';
+            sleep(1);
+        }
     }
 }
 ?>
@@ -56,6 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?php endif; ?>
 
                 <form method="POST" autocomplete="off">
+                    <?= campoCsrf() ?>
                     <div class="grupo-campo">
                         <label for="usuario" class="etiqueta">Usuario</label>
                         <input 

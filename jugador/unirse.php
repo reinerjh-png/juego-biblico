@@ -25,6 +25,10 @@ if (!empty($_GET['sala'])) {
     }
 
     $partidaId = (int)$partida['id'];
+    // Si venía de otra partida distinta, limpiar el registro anterior antes de guardar la nueva sala
+    if (jugadorEstaRegistrado() && (int)$_SESSION['partida_id'] !== $partidaId) {
+        limpiarSesionJugador();
+    }
     // Guardar en sesión para los POST siguientes dentro de esta página
     $_SESSION['partida_id']  = $partidaId;
     $_SESSION['codigo_sala'] = $codigoSala;
@@ -53,12 +57,18 @@ if (!isset($db)) {
     $db = obtenerConexion();
 }
 
-// Si ya está registrado, ir a sala de espera o pregunta
-if (jugadorEstaRegistrado() && $_SESSION['partida_id'] == $partidaId) {
-    if ($partida['estado'] === 'en_juego') {
-        redirigir('jugador/pregunta.php');
+// Si ya está registrado en esta misma partida, verificar en BD que siga activo
+if (jugadorEstaRegistrado() && (int)$_SESSION['partida_id'] === $partidaId) {
+    $stmtChkJug = $db->prepare("SELECT id FROM jugadores WHERE id = ? AND partida_id = ? AND activo = 1");
+    $stmtChkJug->execute([(int)$_SESSION['jugador_id'], $partidaId]);
+    if ($stmtChkJug->fetchColumn()) {
+        if ($partida['estado'] === 'en_juego') {
+            redirigir('jugador/pregunta.php');
+        } else {
+            redirigir('jugador/sala_espera.php');
+        }
     } else {
-        redirigir('jugador/sala_espera.php');
+        limpiarSesionJugador();
     }
 }
 
@@ -67,49 +77,71 @@ $grupos = obtenerGruposConJugadores($partidaId);
 
 // Procesar registro del jugador
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requerirCsrfHtml();
     $nickname = limpiarTexto($_POST['nickname'] ?? '');
     $grupoId  = (int)($_POST['grupo_id'] ?? 0);
+    $largoNick = mb_strlen($nickname, 'UTF-8');
 
-    if (strlen($nickname) < 2) {
+    if ($largoNick < 2) {
         $error = 'El nickname debe tener al menos 2 caracteres.';
-    } elseif (strlen($nickname) > 20) {
+    } elseif ($largoNick > 20) {
         $error = 'El nickname no puede tener más de 20 caracteres.';
-    } elseif (!nicknameDisponible($nickname, $partidaId)) {
-        $error = 'Ese nickname ya está en uso en esta sala. Elige otro.';
     } elseif (!$grupoId) {
         $error = 'Por favor selecciona un equipo.';
     } else {
-        // Verificar que el grupo existe y tiene espacio
-        $stmtG = $db->prepare("
-            SELECT g.*, COUNT(j.id) AS jugadores_actuales
-            FROM grupos g
-            LEFT JOIN jugadores j ON j.grupo_id = g.id AND j.activo = 1
-            WHERE g.id = ? AND g.partida_id = ?
-            GROUP BY g.id
-        ");
-        $stmtG->execute([$grupoId, $partidaId]);
-        $grupo = $stmtG->fetch();
+        try {
+            $db->beginTransaction();
 
-        if (!$grupo) {
-            $error = 'El equipo seleccionado no es válido.';
-        } elseif ($grupo['jugadores_actuales'] >= $grupo['maximo_jugadores']) {
-            $error = 'El equipo seleccionado ya está lleno.';
-        } else {
-            // Registrar jugador
-            $stmtIns = $db->prepare("
-                INSERT INTO jugadores (partida_id, grupo_id, nickname, sesion_id, activo)
-                VALUES (?, ?, ?, ?, 1)
+            // Bloquear la fila del grupo para evitar condición de carrera en el último cupo
+            $stmtG = $db->prepare("
+                SELECT id, maximo_jugadores FROM grupos
+                WHERE id = ? AND partida_id = ?
+                FOR UPDATE
             ");
-            $stmtIns->execute([$partidaId, $grupoId, $nickname, session_id()]);
-            $jugadorId = (int)$db->lastInsertId();
+            $stmtG->execute([$grupoId, $partidaId]);
+            $grupo = $stmtG->fetch();
 
-            registrarSesionJugador($jugadorId, $partidaId, $grupoId, $nickname);
-
-            if ($partida['estado'] === 'en_juego') {
-                redirigir('jugador/pregunta.php');
+            if (!$grupo) {
+                $db->rollBack();
+                $error = 'El equipo seleccionado no es válido.';
             } else {
-                redirigir('jugador/sala_espera.php');
+                $stmtCnt = $db->prepare("SELECT COUNT(*) FROM jugadores WHERE grupo_id = ? AND activo = 1");
+                $stmtCnt->execute([$grupoId]);
+                $jugadoresActuales = (int)$stmtCnt->fetchColumn();
+
+                $stmtNick = $db->prepare("SELECT COUNT(*) FROM jugadores WHERE nickname = ? AND partida_id = ? AND activo = 1 FOR UPDATE");
+                $stmtNick->execute([$nickname, $partidaId]);
+                $nickOcupado = (int)$stmtNick->fetchColumn() > 0;
+
+                if ($nickOcupado) {
+                    $db->rollBack();
+                    $error = 'Ese nickname ya está en uso en esta sala. Elige otro.';
+                } elseif ($jugadoresActuales >= (int)$grupo['maximo_jugadores']) {
+                    $db->rollBack();
+                    $error = 'El equipo seleccionado ya está lleno.';
+                } else {
+                    $stmtIns = $db->prepare("
+                        INSERT INTO jugadores (partida_id, grupo_id, nickname, sesion_id, activo)
+                        VALUES (?, ?, ?, ?, 1)
+                    ");
+                    $stmtIns->execute([$partidaId, $grupoId, $nickname, session_id()]);
+                    $jugadorId = (int)$db->lastInsertId();
+                    $db->commit();
+
+                    registrarSesionJugador($jugadorId, $partidaId, $grupoId, $nickname);
+
+                    if ($partida['estado'] === 'en_juego') {
+                        redirigir('jugador/pregunta.php');
+                    } else {
+                        redirigir('jugador/sala_espera.php');
+                    }
+                }
             }
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            $error = 'No se pudo completar el registro. Intenta de nuevo.';
         }
     }
 
@@ -146,6 +178,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php endif; ?>
 
     <form method="POST" id="form-unirse">
+        <?= campoCsrf() ?>
         <!-- Nickname -->
         <div class="tarjeta" style="margin-bottom:1.25rem">
             <div class="grupo-campo" style="margin:0">

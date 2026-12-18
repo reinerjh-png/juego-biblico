@@ -11,7 +11,7 @@ require_once __DIR__ . '/conexion.php';
 // ──────────────────────────────────────────────────────────────
 
 function limpiarTexto(string $texto): string {
-    return htmlspecialchars(strip_tags(trim($texto)), ENT_QUOTES, 'UTF-8');
+    return trim(strip_tags($texto));
 }
 
 function respuestaJson(array $datos, int $httpCode = 200): void {
@@ -22,8 +22,8 @@ function respuestaJson(array $datos, int $httpCode = 200): void {
 }
 
 function generarCodigoSala(): string {
-    // Genera un código del tipo "BIB-4A2F"
-    $hex = strtoupper(bin2hex(random_bytes(3)));
+    // Genera un código de 8 caracteres del tipo "BIB-4A2F" (compatible con VARCHAR(8))
+    $hex = strtoupper(bin2hex(random_bytes(2)));
     return 'BIB-' . $hex;
 }
 
@@ -110,6 +110,36 @@ function obtenerPuntajesPorPartida(int $partidaId): array {
     return $stmt->fetchAll();
 }
 
+/**
+ * Analiza si hay empate en el primer o último lugar de la tabla de puntajes.
+ */
+function analizarEmpatePuntajes(array $puntajes): array {
+    $total = count($puntajes);
+    if ($total < 2) {
+        return ['empate_primero' => false, 'empate_ultimo' => false, 'hay_empate' => false];
+    }
+
+    $maxPuntos = (int)$puntajes[0]['total_puntos'];
+    $minPuntos = (int)$puntajes[$total - 1]['total_puntos'];
+
+    $cantidadPrimeros = 0;
+    $cantidadUltimos  = 0;
+    foreach ($puntajes as $p) {
+        $pts = (int)$p['total_puntos'];
+        if ($pts === $maxPuntos) $cantidadPrimeros++;
+        if ($pts === $minPuntos) $cantidadUltimos++;
+    }
+
+    $empatePrimero = $cantidadPrimeros > 1;
+    $empateUltimo  = $cantidadUltimos > 1;
+
+    return [
+        'empate_primero' => $empatePrimero,
+        'empate_ultimo'  => $empateUltimo,
+        'hay_empate'     => ($empatePrimero || $empateUltimo),
+    ];
+}
+
 // ──────────────────────────────────────────────────────────────
 // GESTIÓN DE IMAGEN
 // ──────────────────────────────────────────────────────────────
@@ -153,6 +183,32 @@ function subirImagenPregunta(array $archivo): string|false {
     }
 
     return false;
+}
+
+/**
+ * Elimina un archivo de imagen subida solo si ninguna otra pregunta lo referencia.
+ */
+function eliminarImagenSiNoSeUsa(?string $imagenUrl): void {
+    if (!$imagenUrl) {
+        return;
+    }
+
+    $db = obtenerConexion();
+    $stmt = $db->prepare("SELECT COUNT(*) FROM preguntas WHERE imagen_url = ?");
+    $stmt->execute([$imagenUrl]);
+    if ((int)$stmt->fetchColumn() > 0) {
+        return;
+    }
+
+    $nombreArchivo = basename($imagenUrl);
+    if ($nombreArchivo === '' || $nombreArchivo === '.' || $nombreArchivo === '..') {
+        return;
+    }
+
+    $rutaArchivo = RUTA_UPLOADS . $nombreArchivo;
+    if (is_file($rutaArchivo)) {
+        @unlink($rutaArchivo);
+    }
 }
 
 // ──────────────────────────────────────────────────────────────

@@ -11,7 +11,8 @@ requerirAutenticacionAdmin();
 
 $db        = obtenerConexion();
 $partidaId = (int)($_GET['partida_id'] ?? 0);
-$tabActiva = $_GET['tab'] ?? 'equipos'; // 'equipos' | 'preguntas'
+$tabRaw    = $_GET['tab'] ?? 'equipos';
+$tabActiva = in_array($tabRaw, ['equipos', 'preguntas'], true) ? $tabRaw : 'equipos';
 
 if (!$partidaId) redirigir('admin/dashboard.php');
 
@@ -34,6 +35,24 @@ $mensaje = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $accion = $_POST['accion'] ?? '';
 
+    if ($accion === 'reordenar') {
+        if (!validarCsrf()) {
+            respuestaJson(['exito' => false, 'mensaje' => 'CSRF inválido'], 403);
+        }
+        $orden = json_decode($_POST['orden_json'] ?? '[]', true);
+        if (is_array($orden)) {
+            $db->beginTransaction();
+            foreach ($orden as $pos => $id) {
+                $db->prepare("UPDATE preguntas SET orden = ? WHERE id = ? AND partida_id = ?")->execute([$pos + 1, (int)$id, $partidaId]);
+            }
+            $db->commit();
+            respuestaJson(['exito' => true]);
+        }
+        respuestaJson(['exito' => false, 'mensaje' => 'Orden inválido'], 400);
+    }
+
+    requerirCsrfHtml();
+
     // ── EQUIPOS ─────────────────────────────────────
     if ($accion === 'actualizar_grupo') {
         $grupoId     = (int)($_POST['grupo_id'] ?? 0);
@@ -48,7 +67,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($accion === 'agregar_grupo') {
         // Contar grupos actuales
-        $total = (int)$db->prepare("SELECT COUNT(*) FROM grupos WHERE partida_id = ?")->execute([$partidaId]) ? 0 : 0;
         $stmt  = $db->prepare("SELECT COUNT(*) FROM grupos WHERE partida_id = ?");
         $stmt->execute([$partidaId]);
         $total = (int)$stmt->fetchColumn();
@@ -57,12 +75,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Ya tienes el máximo de ' . MAX_GRUPOS . ' equipos.';
         } else {
             $colores = COLORES_GRUPOS;
-            // Obtener colores ya usados
             $usados = $db->prepare("SELECT color_hex FROM grupos WHERE partida_id = ?");
             $usados->execute([$partidaId]);
             $hexUsados = $usados->fetchAll(PDO::FETCH_COLUMN);
 
-            // Elegir el siguiente color libre
             $colorElegido = null;
             foreach ($colores as $c) {
                 if (!in_array($c['hex'], $hexUsados)) {
@@ -70,7 +86,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     break;
                 }
             }
-            // Si todos están usados, ciclar
             if (!$colorElegido) {
                 $colorElegido = $colores[$total % count($colores)];
             }
@@ -85,13 +100,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($accion === 'eliminar_grupo') {
         $grupoId = (int)($_POST['grupo_id'] ?? 0);
-        // Verificar que no tenga jugadores activos
         $stmtJ = $db->prepare("SELECT COUNT(*) FROM jugadores WHERE grupo_id = ? AND activo = 1");
         $stmtJ->execute([$grupoId]);
         if ((int)$stmtJ->fetchColumn() > 0) {
             $error = 'No puedes eliminar un equipo que ya tiene jugadores.';
         } else {
-            // Verificar mínimo
             $stmtCnt = $db->prepare("SELECT COUNT(*) FROM grupos WHERE partida_id = ?");
             $stmtCnt->execute([$partidaId]);
             if ((int)$stmtCnt->fetchColumn() <= MIN_GRUPOS) {
@@ -111,7 +124,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $resena    = limpiarTexto($_POST['resena_biblica'] ?? '');
         $respCorr  = limpiarTexto($_POST['respuesta_correcta'] ?? '');
 
-        if (empty($enunciado)) {
+        $stmtCntP = $db->prepare("SELECT COUNT(*) FROM preguntas WHERE partida_id = ?");
+        $stmtCntP->execute([$partidaId]);
+        $cantidadActualPregs = (int)$stmtCntP->fetchColumn();
+
+        if (!in_array($tipo, ['opcion_multiple', 'texto_libre', 'imagen'], true)) {
+            $error = 'Tipo de pregunta inválido.';
+        } elseif ($cantidadActualPregs >= MAX_PREGUNTAS) {
+            $error = 'Has alcanzado el máximo de ' . MAX_PREGUNTAS . ' preguntas por partida.';
+        } elseif (empty($enunciado)) {
             $error = 'El enunciado no puede estar vacío.';
         } else {
             $stmtOrd = $db->prepare("SELECT COALESCE(MAX(orden), 0) + 1 FROM preguntas WHERE partida_id = ?");
@@ -119,9 +140,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $orden = (int)$stmtOrd->fetchColumn();
 
             $imagenUrl = null;
-            if ($tipo === 'imagen' && isset($_FILES['imagen_pregunta']) && $_FILES['imagen_pregunta']['error'] === UPLOAD_ERR_OK) {
-                $imagenUrl = subirImagenPregunta($_FILES['imagen_pregunta']);
-                if (!$imagenUrl) $error = 'Error al subir la imagen.';
+            if ($tipo === 'imagen' && isset($_FILES['imagen_pregunta']) && $_FILES['imagen_pregunta']['error'] !== UPLOAD_ERR_NO_FILE) {
+                if ($_FILES['imagen_pregunta']['error'] !== UPLOAD_ERR_OK) {
+                    $error = 'No se pudo subir la imagen (supera el límite del servidor o falló la carga).';
+                } else {
+                    $imagenUrl = subirImagenPregunta($_FILES['imagen_pregunta']);
+                    if (!$imagenUrl) {
+                        $error = 'Error al subir la imagen. Verifica formato (JPG/PNG/WebP) y tamaño (máx 2MB).';
+                    }
+                }
             }
 
             if (!$error) {
@@ -133,9 +160,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $opciones = $_POST['opciones'] ?? [];
                     $correctaIdx = (int)($_POST['opcion_correcta'] ?? -1);
                     foreach ($opciones as $idx => $txt) {
-                        $txt = limpiarTexto($txt);
-                        if (!empty($txt)) {
-                            $esC = ($idx === $correctaIdx) ? 1 : 0;
+                        $txt = limpiarTexto((string)$txt);
+                        if ($txt !== '') {
+                            $esC = ((int)$idx === $correctaIdx) ? 1 : 0;
                             $db->prepare("INSERT INTO opciones (pregunta_id, texto, es_correcta) VALUES (?, ?, ?)")->execute([$pregId, $txt, $esC]);
                             if ($esC) $db->prepare("UPDATE preguntas SET respuesta_correcta = ? WHERE id = ?")->execute([$txt, $pregId]);
                         }
@@ -152,8 +179,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($accion === 'eliminar_pregunta') {
         $pregId = (int)($_POST['pregunta_id'] ?? 0);
         if ($pregId) {
+            $stmtImg = $db->prepare("SELECT imagen_url FROM preguntas WHERE id = ? AND partida_id = ?");
+            $stmtImg->execute([$pregId, $partidaId]);
+            $imgUrlBorrar = $stmtImg->fetchColumn() ?: null;
+
             $db->prepare("DELETE FROM preguntas WHERE id = ? AND partida_id = ?")->execute([$pregId, $partidaId]);
-            // Reordenar
+            eliminarImagenSiNoSeUsa($imgUrlBorrar);
+
             $ids = $db->prepare("SELECT id FROM preguntas WHERE partida_id = ? ORDER BY orden ASC");
             $ids->execute([$partidaId]);
             foreach ($ids->fetchAll(PDO::FETCH_COLUMN) as $i => $id) {
@@ -172,42 +204,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $resena    = limpiarTexto($_POST['resena_biblica'] ?? '');
         $respCorr  = limpiarTexto($_POST['respuesta_correcta'] ?? '');
 
-        if ($pregId && !empty($enunciado)) {
-            $db->prepare("UPDATE preguntas SET tipo=?, enunciado=?, resena_biblica=?, respuesta_correcta=? WHERE id=? AND partida_id=?")
-               ->execute([$tipo, $enunciado, $resena ?: null, $respCorr ?: null, $pregId, $partidaId]);
+        if (!in_array($tipo, ['opcion_multiple', 'texto_libre', 'imagen'], true)) {
+            $error = 'Tipo de pregunta inválido.';
+        } elseif ($pregId && $enunciado !== '') {
+            $stmtActual = $db->prepare("SELECT imagen_url FROM preguntas WHERE id = ? AND partida_id = ?");
+            $stmtActual->execute([$pregId, $partidaId]);
+            $imagenAnterior = $stmtActual->fetchColumn() ?: null;
 
-            if ($tipo === 'imagen' && isset($_FILES['imagen_pregunta']) && $_FILES['imagen_pregunta']['error'] === UPLOAD_ERR_OK) {
-                $imgUrl = subirImagenPregunta($_FILES['imagen_pregunta']);
-                if ($imgUrl) $db->prepare("UPDATE preguntas SET imagen_url = ? WHERE id = ?")->execute([$imgUrl, $pregId]);
-            }
-
-            if ($tipo === 'opcion_multiple') {
-                $db->prepare("DELETE FROM opciones WHERE pregunta_id = ?")->execute([$pregId]);
-                $opciones = $_POST['opciones'] ?? [];
-                $correctaIdx = (int)($_POST['opcion_correcta'] ?? -1);
-                foreach ($opciones as $idx => $txt) {
-                    $txt = limpiarTexto($txt);
-                    if (!empty($txt)) {
-                        $esC = ($idx === $correctaIdx) ? 1 : 0;
-                        $db->prepare("INSERT INTO opciones (pregunta_id, texto, es_correcta) VALUES (?, ?, ?)")->execute([$pregId, $txt, $esC]);
-                        if ($esC) $db->prepare("UPDATE preguntas SET respuesta_correcta = ? WHERE id = ?")->execute([$txt, $pregId]);
+            $nuevaImgUrl = $imagenAnterior;
+            if ($tipo === 'imagen' && isset($_FILES['imagen_pregunta']) && $_FILES['imagen_pregunta']['error'] !== UPLOAD_ERR_NO_FILE) {
+                if ($_FILES['imagen_pregunta']['error'] !== UPLOAD_ERR_OK) {
+                    $error = 'No se pudo subir la imagen (supera el límite del servidor o falló la carga).';
+                } else {
+                    $subida = subirImagenPregunta($_FILES['imagen_pregunta']);
+                    if (!$subida) {
+                        $error = 'Error al subir la imagen. Verifica formato (JPG/PNG/WebP) y tamaño (máx 2MB).';
+                    } else {
+                        $nuevaImgUrl = $subida;
                     }
                 }
+            } elseif ($tipo !== 'imagen') {
+                $nuevaImgUrl = null;
             }
-            $mensaje = '✅ Pregunta actualizada.';
+
+            if (!$error) {
+                $db->prepare("UPDATE preguntas SET tipo=?, enunciado=?, resena_biblica=?, imagen_url=?, respuesta_correcta=? WHERE id=? AND partida_id=?")
+                   ->execute([$tipo, $enunciado, $resena ?: null, $nuevaImgUrl, $respCorr ?: null, $pregId, $partidaId]);
+
+                if ($imagenAnterior && $imagenAnterior !== $nuevaImgUrl) {
+                    eliminarImagenSiNoSeUsa($imagenAnterior);
+                }
+
+                $db->prepare("DELETE FROM opciones WHERE pregunta_id = ?")->execute([$pregId]);
+                if ($tipo === 'opcion_multiple') {
+                    $opciones = $_POST['opciones'] ?? [];
+                    $correctaIdx = (int)($_POST['opcion_correcta'] ?? -1);
+                    foreach ($opciones as $idx => $txt) {
+                        $txt = limpiarTexto((string)$txt);
+                        if ($txt !== '') {
+                            $esC = ((int)$idx === $correctaIdx) ? 1 : 0;
+                            $db->prepare("INSERT INTO opciones (pregunta_id, texto, es_correcta) VALUES (?, ?, ?)")->execute([$pregId, $txt, $esC]);
+                            if ($esC) $db->prepare("UPDATE preguntas SET respuesta_correcta = ? WHERE id = ?")->execute([$txt, $pregId]);
+                        }
+                    }
+                }
+                $mensaje = '✅ Pregunta actualizada.';
+            }
         }
         $tabActiva = 'preguntas';
-    }
-
-    if ($accion === 'reordenar') {
-        $orden = json_decode($_POST['orden_json'] ?? '[]', true);
-        if (is_array($orden)) {
-            foreach ($orden as $pos => $id) {
-                $db->prepare("UPDATE preguntas SET orden = ? WHERE id = ? AND partida_id = ?")->execute([$pos + 1, (int)$id, $partidaId]);
-            }
-            echo json_encode(['exito' => true]);
-            exit;
-        }
     }
 }
 
@@ -325,7 +369,7 @@ $coloresLibres = array_filter(COLORES_GRUPOS, function($c) use ($grupos) {
 <main class="admin-contenido preguntas-layout" style="padding-top:0.75rem">
 
     <?php if ($mensaje): ?>
-    <div class="alerta alerta-exito" style="margin-bottom:0.85rem"><?= $mensaje ?></div>
+    <div class="alerta alerta-exito" style="margin-bottom:0.85rem"><?= htmlspecialchars($mensaje, ENT_QUOTES, 'UTF-8') ?></div>
     <?php endif; ?>
     <?php if ($error): ?>
     <div class="alerta alerta-error" style="margin-bottom:0.85rem"><?= htmlspecialchars($error) ?></div>
@@ -348,6 +392,7 @@ $coloresLibres = array_filter(COLORES_GRUPOS, function($c) use ($grupos) {
             <div class="grupo-edit-acciones">
                 <!-- Editar max jugadores -->
                 <form method="POST" style="display:flex;align-items:center;gap:0.5rem;flex:1">
+                    <?= campoCsrf() ?>
                     <input type="hidden" name="accion" value="actualizar_grupo">
                     <input type="hidden" name="grupo_id" value="<?= $g['id'] ?>">
                     <label style="font-size:0.8rem;color:var(--texto-tenue);white-space:nowrap">Máx:</label>
@@ -361,6 +406,7 @@ $coloresLibres = array_filter(COLORES_GRUPOS, function($c) use ($grupos) {
                 <!-- Eliminar grupo (solo si no tiene jugadores) -->
                 <?php if ($g['jugadores_actuales'] == 0 && count($grupos) > MIN_GRUPOS): ?>
                 <form method="POST" onsubmit="return confirm('¿Eliminar el equipo <?= htmlspecialchars(addslashes($g['nombre'])) ?>?')">
+                    <?= campoCsrf() ?>
                     <input type="hidden" name="accion" value="eliminar_grupo">
                     <input type="hidden" name="grupo_id" value="<?= $g['id'] ?>">
                     <button type="submit" class="btn" style="padding:0.35rem 0.6rem;font-size:0.8rem;min-height:36px;background:var(--error-suave);color:var(--error);border:1px solid rgba(230,57,70,0.3)">
@@ -379,6 +425,7 @@ $coloresLibres = array_filter(COLORES_GRUPOS, function($c) use ($grupos) {
         <div class="tarjeta" style="margin-top:1rem;border:1.5px dashed var(--borde-sutil)">
             <h3 style="font-size:0.95rem;margin-bottom:0.75rem">➕ Agregar nuevo equipo</h3>
             <form method="POST" style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap">
+                <?= campoCsrf() ?>
                 <input type="hidden" name="accion" value="agregar_grupo">
                 <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;width:100%">
                     <span style="font-size:0.85rem;color:var(--texto-secundario)">
@@ -445,6 +492,7 @@ $coloresLibres = array_filter(COLORES_GRUPOS, function($c) use ($grupos) {
                             onclick="cargarEdicion(this)"
                             data-json="<?= htmlspecialchars(json_encode($preg), ENT_QUOTES) ?>">✏️</button>
                     <form method="POST" style="display:inline" onsubmit="return confirm('¿Eliminar esta pregunta?')">
+                        <?= campoCsrf() ?>
                         <input type="hidden" name="accion" value="eliminar_pregunta">
                         <input type="hidden" name="pregunta_id" value="<?= $preg['id'] ?>">
                         <button type="submit" class="btn" style="padding:0.3rem 0.5rem;font-size:0.8rem;min-height:36px;background:var(--error-suave);color:var(--error);border:1px solid rgba(230,57,70,0.3)">🗑️</button>
@@ -483,6 +531,7 @@ $coloresLibres = array_filter(COLORES_GRUPOS, function($c) use ($grupos) {
             <h3 id="form-pregunta-titulo" style="margin-bottom:1rem;font-size:1.05rem">➕ Agregar Pregunta</h3>
 
             <form method="POST" enctype="multipart/form-data" id="form-pregunta">
+                <?= campoCsrf() ?>
                 <input type="hidden" name="accion" id="form_accion" value="agregar_pregunta">
                 <input type="hidden" name="pregunta_id_editar" id="pregunta_id_editar" value="">
 
@@ -565,7 +614,8 @@ function switchTab(tab) {
 }
 
 // Inicializar tab activa
-switchTab('<?= $tabActiva ?>');
+switchTab('<?= htmlspecialchars($tabActiva, ENT_QUOTES, 'UTF-8') ?>');
+const CSRF_TOKEN = <?= json_encode(obtenerTokenCsrf()) ?>;
 
 // ── TIPO DE PREGUNTA ──────────────────────────────────
 function cambiarTipo(tipo) {
@@ -596,6 +646,14 @@ function cargarEdicion(btn) {
     document.getElementById('respuesta_correcta').value = data.respuesta_correcta || '';
     cambiarTipo(data.tipo);
 
+    // Limpiar opciones y radio previos
+    for (let i = 0; i < 4; i++) {
+        const inp = document.querySelector(`input[name="opciones[${i}]"]`);
+        if (inp) inp.value = '';
+    }
+    const radio0 = document.getElementById('radio_0');
+    if (radio0) radio0.checked = true;
+
     if (data.tipo === 'opcion_multiple' && data.opciones) {
         data.opciones.forEach((op, idx) => {
             if (idx < 4) {
@@ -603,6 +661,17 @@ function cargarEdicion(btn) {
                 if (op.es_correcta == 1) document.getElementById(`radio_${idx}`).checked = true;
             }
         });
+    }
+
+    const prev = document.getElementById('img-preview');
+    if (prev) {
+        if (data.tipo === 'imagen' && data.imagen_url) {
+            prev.src = data.imagen_url;
+            prev.style.display = 'block';
+        } else {
+            prev.src = '';
+            prev.style.display = 'none';
+        }
     }
 
     document.getElementById('form-pregunta-titulo').textContent = '✏️ Editar Pregunta';
@@ -636,7 +705,7 @@ if (listaPreg) {
             fetch(window.location.href, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: 'accion=reordenar&orden_json=' + encodeURIComponent(JSON.stringify(ids)),
+                body: 'accion=reordenar&csrf_token=' + encodeURIComponent(CSRF_TOKEN) + '&orden_json=' + encodeURIComponent(JSON.stringify(ids)),
             });
         }
     });

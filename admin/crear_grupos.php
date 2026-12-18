@@ -14,6 +14,7 @@ $error   = '';
 $mensaje = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requerirCsrfHtml();
     $cantidadGrupos = (int)($_POST['cantidad_grupos'] ?? 0);
     $jugadoresPorGrupo = $_POST['jugadores_por_grupo'] ?? [];
     $clonarDe = (int)($_GET['clonar_de'] ?? $_POST['clonar_de'] ?? 0);
@@ -21,66 +22,90 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($cantidadGrupos < MIN_GRUPOS || $cantidadGrupos > MAX_GRUPOS) {
         $error = "La cantidad de grupos debe estar entre " . MIN_GRUPOS . " y " . MAX_GRUPOS . ".";
     } else {
-        // Crear la partida
-        $codigoSala = generarCodigoSala();
-        $conCastigo = isset($_POST['con_castigo']) ? 1 : 0;
-        $stmt = $db->prepare("
-            INSERT INTO partidas (codigo_sala, estado, total_preguntas, con_castigo, pregunta_actual) 
-            VALUES (?, 'esperando', 5, ?, 0)
-        ");
-        $stmt->execute([$codigoSala, $conCastigo]);
-        $partidaId = (int)$db->lastInsertId();
+        try {
+            $db->beginTransaction();
 
-        // Crear los grupos
-        $colores = COLORES_GRUPOS;
-        for ($i = 0; $i < $cantidadGrupos; $i++) {
-            $color          = $colores[$i % count($colores)];
-            $maxJugadores   = max(1, min((int)($jugadoresPorGrupo[$i] ?? 4), MAX_JUGADORES_GRUPO));
+            // Generar código único de 8 caracteres
+            $codigoSala = '';
+            for ($intento = 0; $intento < 10; $intento++) {
+                $candidato = generarCodigoSala();
+                $stmtChk = $db->prepare("SELECT id FROM partidas WHERE codigo_sala = ? LIMIT 1");
+                $stmtChk->execute([$candidato]);
+                if (!$stmtChk->fetchColumn()) {
+                    $codigoSala = $candidato;
+                    break;
+                }
+            }
+            if ($codigoSala === '') {
+                throw new RuntimeException('No se pudo generar un código de sala único.');
+            }
 
-            $stmt2 = $db->prepare("
-                INSERT INTO grupos (partida_id, nombre, color_hex, maximo_jugadores)
-                VALUES (?, ?, ?, ?)
+            $conCastigo = isset($_POST['con_castigo']) ? 1 : 0;
+            $stmt = $db->prepare("
+                INSERT INTO partidas (codigo_sala, estado, total_preguntas, con_castigo, pregunta_actual) 
+                VALUES (?, 'esperando', 0, ?, 0)
             ");
-            $stmt2->execute([$partidaId, 'Equipo ' . $color['nombre'], $color['hex'], $maxJugadores]);
-        }
+            $stmt->execute([$codigoSala, $conCastigo]);
+            $partidaId = (int)$db->lastInsertId();
 
-        // LÓGICA DE CLONACIÓN
-        if ($clonarDe > 0) {
-            $stmtPregsOrg = $db->prepare("SELECT * FROM preguntas WHERE partida_id = ? ORDER BY orden ASC");
-            $stmtPregsOrg->execute([$clonarDe]);
-            $preguntasOrg = $stmtPregsOrg->fetchAll();
-            $totalClonadas = 0;
+            // Crear los grupos
+            $colores = COLORES_GRUPOS;
+            for ($i = 0; $i < $cantidadGrupos; $i++) {
+                $color        = $colores[$i % count($colores)];
+                $maxJugadores = max(1, min((int)($jugadoresPorGrupo[$i] ?? 4), MAX_JUGADORES_GRUPO));
 
-            foreach ($preguntasOrg as $preg) {
-                $stmtInsPreg = $db->prepare("
-                    INSERT INTO preguntas (partida_id, orden, tipo, enunciado, resena_biblica, imagen_url, respuesta_correcta, estado)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, 'pendiente')
+                $stmt2 = $db->prepare("
+                    INSERT INTO grupos (partida_id, nombre, color_hex, maximo_jugadores)
+                    VALUES (?, ?, ?, ?)
                 ");
-                $stmtInsPreg->execute([
-                    $partidaId, $preg['orden'], $preg['tipo'], $preg['enunciado'], 
-                    $preg['resena_biblica'], $preg['imagen_url'], $preg['respuesta_correcta']
-                ]);
-                $nuevaPregId = (int)$db->lastInsertId();
-                $totalClonadas++;
+                $stmt2->execute([$partidaId, 'Equipo ' . $color['nombre'], $color['hex'], $maxJugadores]);
+            }
 
-                if ($preg['tipo'] === 'opcion_multiple') {
-                    $stmtOpc = $db->prepare("SELECT * FROM opciones WHERE pregunta_id = ?");
-                    $stmtOpc->execute([$preg['id']]);
-                    foreach ($stmtOpc->fetchAll() as $opc) {
-                        $db->prepare("INSERT INTO opciones (pregunta_id, texto, es_correcta) VALUES (?, ?, ?)")
-                           ->execute([$nuevaPregId, $opc['texto'], $opc['es_correcta']]);
+            // Lógica de clonación
+            if ($clonarDe > 0) {
+                $stmtPregsOrg = $db->prepare("SELECT * FROM preguntas WHERE partida_id = ? ORDER BY orden ASC");
+                $stmtPregsOrg->execute([$clonarDe]);
+                $preguntasOrg = $stmtPregsOrg->fetchAll();
+                $totalClonadas = 0;
+
+                foreach ($preguntasOrg as $preg) {
+                    $stmtInsPreg = $db->prepare("
+                        INSERT INTO preguntas (partida_id, orden, tipo, enunciado, resena_biblica, imagen_url, respuesta_correcta, estado)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, 'pendiente')
+                    ");
+                    $stmtInsPreg->execute([
+                        $partidaId, $preg['orden'], $preg['tipo'], $preg['enunciado'],
+                        $preg['resena_biblica'], $preg['imagen_url'], $preg['respuesta_correcta']
+                    ]);
+                    $nuevaPregId = (int)$db->lastInsertId();
+                    $totalClonadas++;
+
+                    if ($preg['tipo'] === 'opcion_multiple') {
+                        $stmtOpc = $db->prepare("SELECT * FROM opciones WHERE pregunta_id = ?");
+                        $stmtOpc->execute([$preg['id']]);
+                        foreach ($stmtOpc->fetchAll() as $opc) {
+                            $db->prepare("INSERT INTO opciones (pregunta_id, texto, es_correcta) VALUES (?, ?, ?)")
+                               ->execute([$nuevaPregId, $opc['texto'], $opc['es_correcta']]);
+                        }
                     }
+                }
+
+                if ($totalClonadas > 0) {
+                    $db->prepare("UPDATE partidas SET total_preguntas = ? WHERE id = ?")->execute([$totalClonadas, $partidaId]);
                 }
             }
 
-            if ($totalClonadas > 0) {
-                $db->prepare("UPDATE partidas SET total_preguntas = ? WHERE id = ?")->execute([$totalClonadas, $partidaId]);
-            }
-        }
+            $db->commit();
 
-        // Redirigir a editar partida (pestaña preguntas)
-        header("Location: " . RUTA_BASE . "admin/editar_partida.php?partida_id=" . $partidaId . "&tab=preguntas");
-        exit;
+            // Redirigir a editar partida (pestaña preguntas)
+            header("Location: " . RUTA_BASE . "admin/editar_partida.php?partida_id=" . $partidaId . "&tab=preguntas");
+            exit;
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            $error = 'Ocurrió un error al crear la partida. Intenta de nuevo.';
+        }
     }
 }
 
@@ -122,6 +147,7 @@ $clonarDe = (int)($_GET['clonar_de'] ?? 0);
     <?php endif; ?>
 
     <form method="POST" action="crear_grupos.php<?= $clonarDe > 0 ? '?clonar_de=' . $clonarDe : '' ?>" id="form-grupos">
+        <?= campoCsrf() ?>
         <input type="hidden" name="clonar_de" value="<?= $clonarDe ?>">
         <!-- Cantidad de grupos -->
         <div class="tarjeta" style="margin-bottom:1.5rem">

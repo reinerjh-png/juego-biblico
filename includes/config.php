@@ -28,11 +28,18 @@ define('ADMIN_CLAVE_HASH', '$2y$10$A.TKKEW55DAk5kCI8MbO4OVtmCU9U6Fk8JKMZiF1813WH
 // ──────────────────────────────────────────────────────────────
 define('NOMBRE_APP',        '¿Cuánto Sabes de la Biblia?');
 define('VERSION_APP',       '1.0.3'); // Caché buster para estáticos.
-// Detectar si estamos en local (XAMPP subcarpeta) o en producción (InfinityFree raíz)
-$uri = $_SERVER['REQUEST_URI'] ?? '';
-$esLocal = (strpos($uri, '/juego-biblico/') === 0 || strpos($uri, '\\juego-biblico\\') === 0);
+// Detectar ruta base dinámicamente (funciona en raíz o cualquier subcarpeta)
+$docRoot = isset($_SERVER['DOCUMENT_ROOT']) ? str_replace('\\', '/', rtrim(realpath($_SERVER['DOCUMENT_ROOT']) ?: $_SERVER['DOCUMENT_ROOT'], '/\\')) : '';
+$appRoot = str_replace('\\', '/', realpath(__DIR__ . '/..') ?: dirname(__DIR__));
+if ($docRoot !== '' && stripos($appRoot, $docRoot) === 0) {
+    $rel = trim(substr($appRoot, strlen($docRoot)), '/');
+    $rutaBase = $rel === '' ? '/' : '/' . $rel . '/';
+} else {
+    $uri = $_SERVER['REQUEST_URI'] ?? '';
+    $rutaBase = (strpos($uri, '/juego-biblico') === 0) ? '/juego-biblico/' : '/';
+}
 
-define('RUTA_BASE',         $esLocal ? '/juego-biblico/' : '/');
+define('RUTA_BASE',         $rutaBase);
 define('RUTA_UPLOADS',      __DIR__ . '/../uploads/imagenes_preguntas/');
 define('URL_UPLOADS',       RUTA_BASE . 'uploads/imagenes_preguntas/');
 
@@ -43,6 +50,7 @@ define('MIN_GRUPOS',        2);
 define('MAX_GRUPOS',        8);
 define('MAX_JUGADORES_GRUPO', 10);
 define('MAX_TAMANO_IMAGEN',   2 * 1024 * 1024); // 2MB
+define('MAX_BASE64_IMAGEN',   280000);          // ~200KB comprimidos en base64
 define('EXTENSIONES_VALIDAS', ['jpg', 'jpeg', 'png', 'webp']);
 
 // Colores y nombres de grupos (en orden)

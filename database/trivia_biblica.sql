@@ -158,6 +158,7 @@ CREATE TABLE IF NOT EXISTS `castigos_asignados` (
     `aceptado`          TINYINT(1) DEFAULT 0,
     `created_at`        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_castigos_partida` (`partida_id`),
     CONSTRAINT `fk_ca_partida`  FOREIGN KEY (`partida_id`)
         REFERENCES `partidas` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_ca_castigo`  FOREIGN KEY (`castigo_id`)

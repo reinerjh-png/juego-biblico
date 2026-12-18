@@ -18,42 +18,50 @@ if (!$sesion) {
     respuestaJson(['exito' => false, 'mensaje' => 'No autorizado'], 403);
 }
 
-$data = json_decode(file_get_contents('php://input'), true) ?? $_POST;
-$voto = isset($data['voto']) ? (int)$data['voto'] : -1;
+$data = json_decode(file_get_contents('php://input'), true);
+if (!is_array($data)) {
+    $data = $_POST;
+}
 
-if ($voto === -1) {
+if (!validarCsrf($data['csrf_token'] ?? null)) {
+    respuestaJson(['exito' => false, 'mensaje' => 'Sesión CSRF inválida. Recarga la página.'], 403);
+}
+
+$votoRaw = $data['voto'] ?? null;
+if ($votoRaw !== 0 && $votoRaw !== 1 && $votoRaw !== '0' && $votoRaw !== '1') {
     respuestaJson(['exito' => false, 'mensaje' => 'Voto inválido'], 400);
 }
+$voto = (int)$votoRaw;
 
 $db = obtenerConexion();
 
-// Validar que la partida tenga castigos
 $stmtP = $db->prepare("SELECT con_castigo, estado FROM partidas WHERE id = ?");
 $stmtP->execute([$sesion['partida_id']]);
 $partida = $stmtP->fetch();
 
-if (!$partida || $partida['con_castigo'] == 0 || $partida['estado'] !== 'finalizada') {
+if (!$partida || (int)$partida['con_castigo'] === 0 || $partida['estado'] !== 'finalizada') {
     respuestaJson(['exito' => false, 'mensaje' => 'Acción no permitida'], 400);
 }
 
-// Validar que el jugador pertenezca al equipo ganador
 $puntajes = obtenerPuntajesPorPartida($sesion['partida_id']);
-if (empty($puntajes) || $puntajes[0]['id'] != $sesion['grupo_id']) {
+$empate = analizarEmpatePuntajes($puntajes);
+if ($empate['hay_empate']) {
+    respuestaJson(['exito' => false, 'mensaje' => 'No hay votación por empate en el marcador'], 400);
+}
+
+if (empty($puntajes) || (int)$puntajes[0]['id'] !== $sesion['grupo_id']) {
     respuestaJson(['exito' => false, 'mensaje' => 'Solo el equipo ganador puede votar'], 403);
 }
 
-// Insertar o actualizar voto
 try {
     $stmtV = $db->prepare("
-        INSERT INTO votos_castigo (partida_id, jugador_id, voto) 
-        VALUES (?, ?, ?) 
+        INSERT INTO votos_castigo (partida_id, jugador_id, voto)
+        VALUES (?, ?, ?)
         ON DUPLICATE KEY UPDATE voto = ?
     ");
     $stmtV->execute([$sesion['partida_id'], $sesion['jugador_id'], $voto, $voto]);
-    
-    // Check if majority reached? Just return success, polling will handle interface updates.
+
     respuestaJson(['exito' => true, 'mensaje' => 'Voto registrado.']);
-    
-} catch (Exception $e) {
-    respuestaJson(['exito' => false, 'mensaje' => 'Error al guardar el voto.']);
+} catch (Throwable $e) {
+    respuestaJson(['exito' => false, 'mensaje' => 'Error al guardar el voto.'], 500);
 }

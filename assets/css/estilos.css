@@ -367,9 +367,10 @@ a:hover { color: var(--dorado-claro); }
   line-height: 1.4;
 }
 
-.alerta-error   { background: var(--error-suave); border: 1px solid var(--error); color: #ff7b7b; }
-.alerta-exito   { background: var(--exito-suave); border: 1px solid var(--exito); color: #7bffaa; }
-.alerta-info    { background: rgba(76,201,240,0.1); border: 1px solid var(--info); color: var(--info); }
+.alerta-error        { background: var(--error-suave); border: 1px solid var(--error); color: #ff7b7b; }
+.alerta-exito        { background: var(--exito-suave); border: 1px solid var(--exito); color: #7bffaa; }
+.alerta-info         { background: rgba(76,201,240,0.1); border: 1px solid var(--info); color: var(--info); }
+.alerta-advertencia  { background: rgba(201,168,76,0.12); border: 1px solid var(--dorado); color: var(--dorado-claro); }
 
 /* Toast notifications — Mobile: top-center, Desktop: bottom-right */
 #contenedor-toasts {

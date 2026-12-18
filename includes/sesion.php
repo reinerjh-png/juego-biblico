@@ -4,10 +4,13 @@
  */
 
 if (session_status() === PHP_SESSION_NONE) {
+    $esHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['SERVER_PORT'] ?? null) == 443);
+
     session_set_cookie_params([
         'lifetime' => 86400,      // 24 horas
         'path'     => '/',
-        'secure'   => false,      // Cambiar a true con HTTPS en producción
+        'secure'   => $esHttps,
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
@@ -79,4 +82,57 @@ function registrarSesionJugador(int $jugadorId, int $partidaId, int $grupoId, st
 function limpiarSesionJugador(): void {
     unset($_SESSION['jugador_id'], $_SESSION['partida_id'],
           $_SESSION['grupo_id'], $_SESSION['nickname']);
+}
+
+// ──────────────────────────────────────────────────────────────
+// PROTECCIÓN CSRF Y RATE LIMIT DE LOGIN
+// ──────────────────────────────────────────────────────────────
+
+function obtenerTokenCsrf(): string {
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function campoCsrf(): string {
+    return '<input type="hidden" name="csrf_token" value="'
+        . htmlspecialchars(obtenerTokenCsrf(), ENT_QUOTES, 'UTF-8') . '">';
+}
+
+function validarCsrf(?string $token = null): bool {
+    $tokenRecibido = $token
+        ?? ($_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    if (!is_string($tokenRecibido) || $tokenRecibido === '' || empty($_SESSION['csrf_token'])) {
+        return false;
+    }
+    return hash_equals($_SESSION['csrf_token'], $tokenRecibido);
+}
+
+function requerirCsrfHtml(): void {
+    if (!validarCsrf()) {
+        http_response_code(403);
+        die('Solicitud inválida o sesión expirada (CSRF). Recarga la página e intenta de nuevo.');
+    }
+}
+
+function loginBloqueado(): int {
+    $bloqueadoHasta = (int)($_SESSION['admin_login_bloqueado_hasta'] ?? 0);
+    if ($bloqueadoHasta > time()) {
+        return $bloqueadoHasta - time();
+    }
+    return 0;
+}
+
+function registrarIntentoFallidoLogin(): void {
+    $intentos = (int)($_SESSION['admin_login_intentos'] ?? 0) + 1;
+    $_SESSION['admin_login_intentos'] = $intentos;
+    if ($intentos >= 5) {
+        $_SESSION['admin_login_bloqueado_hasta'] = time() + 60;
+        $_SESSION['admin_login_intentos'] = 0;
+    }
+}
+
+function limpiarIntentosLogin(): void {
+    unset($_SESSION['admin_login_intentos'], $_SESSION['admin_login_bloqueado_hasta']);
 }

@@ -8,12 +8,13 @@
 document.addEventListener('DOMContentLoaded', function () {
     const JUGADOR_ID = parseInt(document.body.dataset.jugadorId || '0', 10);
     const PARTIDA_ID = parseInt(document.body.dataset.partidaId || '0', 10);
-    const BASE_URL = window.location.pathname.includes('/juego-biblico') ? '/juego-biblico/' : '/';
-    const URL_ESTADO   = BASE_URL + 'api/estado_juego.php?jugador_id=' + JUGADOR_ID + '&partida_id=' + PARTIDA_ID;
+    const BASE_URL   = document.body.dataset.baseUrl || (window.location.pathname.includes('/juego-biblico') ? '/juego-biblico/' : '/');
+    const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    const URL_ESTADO    = BASE_URL + 'api/estado_juego.php?partida_id=' + PARTIDA_ID;
     const URL_RESPUESTA = BASE_URL + 'api/enviar_respuesta.php';
 
-    // Estado local del cliente
-    let preguntaIdActual           = sessionStorage.getItem('pregunta_id_actual') || null;
+    // Estado local del cliente (en memoria para que recargas móviles siempre rendericen)
+    let preguntaIdActual           = null;
     let yaRespondio                = false;
     let bannerGanadorVisible       = false;
     let bannerMostradoParaPregunta = null;  // ID de la pregunta cuyo banner ya fue mostrado
@@ -41,6 +42,18 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
+        if (datos.estado === 'cancelada' || datos.estado === 'no_encontrada') {
+            Polling.detener();
+            window.location.href = BASE_URL + 'index.php';
+            return;
+        }
+
+        if (datos.estado === 'esperando') {
+            Polling.detener();
+            window.location.href = BASE_URL + 'jugador/sala_espera.php';
+            return;
+        }
+
         if (datos.estado !== 'en_juego') return;
         if (!datos.pregunta_id) return;
 
@@ -49,7 +62,6 @@ document.addEventListener('DOMContentLoaded', function () {
         // Nueva pregunta → resetear estado y renderizar
         if (cambioPreg) {
             preguntaIdActual = datos.pregunta_id;
-            sessionStorage.setItem('pregunta_id_actual', preguntaIdActual);
             yaRespondio = datos.ya_respondio || false;
             bannerMostradoParaPregunta = null;  // Permitir mostrar banner para la nueva pregunta
 
@@ -366,6 +378,21 @@ document.addEventListener('DOMContentLoaded', function () {
     // ──────────────────────────────────────────────────
     // ENVIAR RESPUESTA AL SERVIDOR
     // ──────────────────────────────────────────────────
+    function rehabilitarControles() {
+        document.querySelectorAll('.btn-opcion').forEach(b => b.disabled = false);
+        const btnEnviar = document.getElementById('btn-enviar-texto');
+        if (btnEnviar) btnEnviar.disabled = false;
+        const campo = document.getElementById('campo-texto-libre');
+        if (campo) campo.disabled = false;
+        const btnImg = document.getElementById('btn-enviar-imagen');
+        if (btnImg) {
+            btnImg.disabled = false;
+            btnImg.textContent = '✅ Enviar';
+        }
+        const btnRetomar = document.getElementById('btn-retomar');
+        if (btnRetomar) btnRetomar.disabled = false;
+    }
+
     async function enviarRespuesta(opcionId, texto, preguntaId) {
         if (yaRespondio) return;
 
@@ -374,7 +401,10 @@ document.addEventListener('DOMContentLoaded', function () {
         try {
             const resp = await fetch(URL_RESPUESTA, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': CSRF_TOKEN,
+                },
                 body: JSON.stringify({
                     jugador_id:  JUGADOR_ID,
                     partida_id:  PARTIDA_ID,
@@ -382,6 +412,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     opcion_id:   opcionId,
                     contenido:   texto,
                     hora_envio:  horaEnvio,
+                    csrf_token:  CSRF_TOKEN,
                 }),
             });
 
@@ -393,20 +424,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 mostrarToast('✅ Respuesta enviada correctamente', 'exito');
             } else {
                 mostrarToast(datos.mensaje || 'Error al enviar respuesta', 'error');
-                // Rehabilitar botones
-                document.querySelectorAll('.btn-opcion').forEach(b => b.disabled = false);
-                const btnEnviar = document.getElementById('btn-enviar-texto');
-                if (btnEnviar) btnEnviar.disabled = false;
-                const campo = document.getElementById('campo-texto-libre');
-                if (campo) campo.disabled = false;
-                const btnImg = document.getElementById('btn-enviar-imagen');
-                if (btnImg) btnImg.disabled = false;
-                const btnRetomar = document.getElementById('btn-retomar');
-                if (btnRetomar) btnRetomar.disabled = false;
+                rehabilitarControles();
             }
         } catch (err) {
-            mostrarToast('Error de conexión. Reintentando...', 'error');
-            document.querySelectorAll('.btn-opcion').forEach(b => b.disabled = false);
+            mostrarToast('Error de conexión. Intenta de nuevo.', 'error');
+            rehabilitarControles();
         }
     }
 
@@ -443,11 +465,12 @@ document.addEventListener('DOMContentLoaded', function () {
         const anterior = document.getElementById('banner-ganador');
         if (anterior) anterior.remove();
 
+        const colorSeguro = /^#[0-9A-Fa-f]{3,8}$/.test(colorGanador || '') ? colorGanador : 'var(--dorado)';
         const banner = document.createElement('div');
         banner.id        = 'banner-ganador';
         banner.className = 'banner-ganador';
         banner.innerHTML = `
-            <div class="banner-ganador-contenido" style="border-color:${colorGanador || 'var(--dorado)'}">
+            <div class="banner-ganador-contenido" style="border-color:${colorSeguro}">
                 <div class="banner-ganador-texto">${escapeHtml(mensaje || '🏆 ¡Se declaró un ganador!')}</div>
             </div>
         `;

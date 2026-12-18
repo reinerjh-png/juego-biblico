@@ -17,14 +17,15 @@ $jugId    = $sesion['jugador_id'];
 $partId   = $sesion['partida_id'];
 $grupoId  = $sesion['grupo_id'];
 
-// Obtener detalles del grupo y la partida
+// Obtener detalles del grupo, jugador y partida
 $stmtP = $db->prepare("
-    SELECT p.estado, p.codigo_sala, g.nombre AS nombre_grupo, g.color_hex 
+    SELECT p.estado, p.codigo_sala, g.nombre AS nombre_grupo, g.color_hex
     FROM partidas p
     JOIN grupos g ON g.partida_id = p.id AND g.id = ?
+    JOIN jugadores j ON j.id = ? AND j.partida_id = p.id AND j.activo = 1
     WHERE p.id = ?
 ");
-$stmtP->execute([$grupoId, $partId]);
+$stmtP->execute([$grupoId, $jugId, $partId]);
 $info = $stmtP->fetch();
 
 if (!$info || $info['estado'] === 'cancelada') {
@@ -54,7 +55,7 @@ $companeros = $stmtC->fetchAll(PDO::FETCH_COLUMN);
     <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css?v=<?= VERSION_APP ?>">
     <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/jugador.css?v=<?= VERSION_APP ?>">
 </head>
-<body data-jugador-id="<?= $jugId ?>" data-partida-id="<?= $partId ?>">
+<body data-jugador-id="<?= $jugId ?>" data-partida-id="<?= $partId ?>" data-base-url="<?= htmlspecialchars(RUTA_BASE, ENT_QUOTES, 'UTF-8') ?>" data-color-grupo="<?= htmlspecialchars($info['color_hex'], ENT_QUOTES, 'UTF-8') ?>">
 
 <main class="sala-espera">
     <div class="contenedor-angosto">
@@ -90,18 +91,36 @@ $companeros = $stmtC->fetchAll(PDO::FETCH_COLUMN);
 <script>
     'use strict';
     document.addEventListener('DOMContentLoaded', function () {
-        const JUGADOR_ID = parseInt(document.body.dataset.jugadorId, 10);
         const PARTIDA_ID = parseInt(document.body.dataset.partidaId, 10);
-        const BASE_URL = '<?= RUTA_BASE ?>';
-        const URL_ESTADO = BASE_URL + 'api/estado_juego.php?partida_id=' + PARTIDA_ID + '&jugador_id=' + JUGADOR_ID;
+        const BASE_URL   = document.body.dataset.baseUrl || '/';
+        const COLOR_GRUPO = document.body.dataset.colorGrupo || '#C9A84C';
+        const URL_ESTADO = BASE_URL + 'api/estado_juego.php?partida_id=' + PARTIDA_ID;
+        const listaEl    = document.getElementById('lista-companeros');
+
+        function renderCompaneros(companeros, miNickname) {
+            if (!listaEl || !Array.isArray(companeros)) return;
+            listaEl.innerHTML = '';
+            companeros.forEach(nombre => {
+                const span = document.createElement('span');
+                span.className = 'chip-jugador';
+                span.style.borderColor = COLOR_GRUPO;
+                span.style.color = COLOR_GRUPO;
+                span.textContent = nombre + (nombre === miNickname ? ' (Tú)' : '');
+                listaEl.appendChild(span);
+            });
+        }
 
         Polling.iniciar(URL_ESTADO, function(datos) {
             if (!datos) return;
-            
+
             if (datos.estado === 'en_juego') {
                 window.location.href = BASE_URL + 'jugador/pregunta.php';
-            } else if (datos.estado === 'finalizada' || datos.estado === 'cancelada') {
+            } else if (datos.estado === 'finalizada') {
+                window.location.href = BASE_URL + 'jugador/resultados.php';
+            } else if (datos.estado === 'cancelada' || datos.estado === 'no_encontrada') {
                 window.location.href = BASE_URL + 'index.php';
+            } else if (datos.estado === 'esperando' && Array.isArray(datos.companeros)) {
+                renderCompaneros(datos.companeros, datos.mi_nickname || '');
             }
         }, <?= POLLING_ESPERA_MS ?>);
     });

@@ -16,6 +16,7 @@ if (!$partidaId) redirigir('admin/dashboard.php');
 
 // Manejar acción de cancelar partida
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'cancelar_partida') {
+    requerirCsrfHtml();
     $db->prepare("UPDATE partidas SET estado = 'cancelada' WHERE id = ?")->execute([$partidaId]);
     redirigir('admin/dashboard.php');
 }
@@ -42,21 +43,28 @@ if ($totalPreguntas < MIN_PREGUNTAS) {
     redirigir('admin/editar_partida.php?partida_id=' . $partidaId . '&tab=preguntas');
 }
 
-// Iniciar el juego si está en "esperando"
+// Iniciar el juego si está en "esperando" (en transacción para evitar doble inicio)
 if ($partida['estado'] === 'esperando') {
-    // Activar primera pregunta
-    $stmtPrim = $db->prepare("
-        SELECT id, orden FROM preguntas WHERE partida_id = ? ORDER BY orden ASC LIMIT 1
-    ");
-    $stmtPrim->execute([$partidaId]);
-    $primeraPregunta = $stmtPrim->fetch();
+    $db->beginTransaction();
+    $stmtLock = $db->prepare("SELECT estado, pregunta_actual FROM partidas WHERE id = ? FOR UPDATE");
+    $stmtLock->execute([$partidaId]);
+    $estadoActual = $stmtLock->fetch();
 
-    if ($primeraPregunta) {
-        $db->prepare("UPDATE preguntas SET estado='activa' WHERE id=?")->execute([$primeraPregunta['id']]);
-        $db->prepare("UPDATE partidas SET estado='en_juego', pregunta_actual=? WHERE id=?")->execute([$primeraPregunta['orden'], $partidaId]);
-        $partida['estado']          = 'en_juego';
-        $partida['pregunta_actual'] = $primeraPregunta['orden'];
+    if ($estadoActual && $estadoActual['estado'] === 'esperando') {
+        $stmtPrim = $db->prepare("
+            SELECT id, orden FROM preguntas WHERE partida_id = ? ORDER BY orden ASC LIMIT 1
+        ");
+        $stmtPrim->execute([$partidaId]);
+        $primeraPregunta = $stmtPrim->fetch();
+
+        if ($primeraPregunta) {
+            $db->prepare("UPDATE preguntas SET estado='activa' WHERE id=?")->execute([$primeraPregunta['id']]);
+            $db->prepare("UPDATE partidas SET estado='en_juego', pregunta_actual=? WHERE id=?")->execute([$primeraPregunta['orden'], $partidaId]);
+            $partida['estado']          = 'en_juego';
+            $partida['pregunta_actual'] = $primeraPregunta['orden'];
+        }
     }
+    $db->commit();
 }
 
 $puntajes = obtenerPuntajesPorPartida($partidaId);
@@ -66,11 +74,16 @@ $puntajes = obtenerPuntajesPorPartida($partidaId);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="csrf-token" content="<?= htmlspecialchars(obtenerTokenCsrf(), ENT_QUOTES, 'UTF-8') ?>">
     <title>Sala de Control — <?= NOMBRE_APP ?></title>
     <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/estilos.css?v=<?= VERSION_APP ?>">
     <link rel="stylesheet" href="<?= RUTA_BASE ?>assets/css/admin.css?v=<?= VERSION_APP ?>">
+    <style>
+        .desktop-next-container { margin-top: 1rem; }
+        @media (max-width: 768px) { .desktop-next-container { display: none !important; } }
+    </style>
 </head>
-<body class="pagina-admin has-bottom-bar" data-partida-id="<?= $partidaId ?>">
+<body class="pagina-admin has-bottom-bar" data-partida-id="<?= $partidaId ?>" data-base-url="<?= htmlspecialchars(RUTA_BASE, ENT_QUOTES, 'UTF-8') ?>">
 
 <header class="admin-topbar">
     <div class="admin-topbar-logo">
@@ -85,6 +98,7 @@ $puntajes = obtenerPuntajesPorPartida($partidaId);
         </span>
         <!-- Desktop-only cancel button (mobile uses bottom bar) -->
         <form method="POST" style="display:inline;margin:0" class="desktop-cancel-form" onsubmit="return confirm('¿Seguro que deseas cancelar esta partida en curso?')">
+            <?= campoCsrf() ?>
             <input type="hidden" name="accion" value="cancelar_partida">
             <button type="submit" class="btn btn-peligro" style="padding:0.35rem 0.7rem;font-size:0.8rem">
                 ⛔ Cancelar
@@ -141,6 +155,13 @@ $puntajes = obtenerPuntajesPorPartida($partidaId);
                     <?php endforeach; ?>
                 </div>
             </div>
+
+            <!-- Desktop Next Button (mirrored to mobile bottom bar) -->
+            <div class="desktop-next-container">
+                <button id="btn-siguiente-pregunta" class="btn btn-dorado btn-grande btn-bloque" style="display:none">
+                    Siguiente Pregunta →
+                </button>
+            </div>
         </aside>
     </div>
 </main>
@@ -148,6 +169,7 @@ $puntajes = obtenerPuntajesPorPartida($partidaId);
 <!-- Mobile Bottom Action Bar -->
 <div class="bottom-action-bar" id="bottom-bar">
     <form method="POST" style="display:contents" onsubmit="return confirm('¿Cancelar esta partida?')">
+        <?= campoCsrf() ?>
         <input type="hidden" name="accion" value="cancelar_partida">
         <button type="submit" class="btn btn-peligro" style="padding:0.6rem 1rem;font-size:0.8rem;min-width:120px">
             ⛔ Cancelar
@@ -156,11 +178,6 @@ $puntajes = obtenerPuntajesPorPartida($partidaId);
     <button id="btn-siguiente-pregunta-mobile" class="btn btn-dorado" style="display:none;flex:1;font-size:0.85rem">
         Siguiente →
     </button>
-</div>
-
-<!-- Desktop-only buttons (hidden on mobile, controlled by JS) -->
-<div style="display:none">
-    <button id="btn-siguiente-pregunta">Siguiente Pregunta →</button>
 </div>
 
 <div id="contenedor-toasts"></div>
@@ -190,7 +207,7 @@ const observer = new MutationObserver(function() {
 
 const btnSigHidden = document.getElementById('btn-siguiente-pregunta');
 if (btnSigHidden) {
-    observer.observe(btnSigHidden, { attributes: true, attributeFilter: ['style', 'disabled'] });
+    observer.observe(btnSigHidden, { attributes: true, attributeFilter: ['style', 'disabled'], childList: true, characterData: true, subtree: true });
 }
 
 // Mobile button click handler

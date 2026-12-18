@@ -23,12 +23,22 @@ function obtenerConexion(): PDO {
         try {
             $conexion = new PDO($dsn, DB_USUARIO, DB_CLAVE, $opciones);
         } catch (PDOException $e) {
-            // En producción no mostrar detalles del error
+            // En producción no mostrar detalles técnicos del error
             http_response_code(500);
-            die(json_encode([
-                'error' => true,
-                'mensaje' => 'Error de conexión a la base de datos. Contacte al administrador.'
-            ]));
+            $esApi = (strpos($_SERVER['REQUEST_URI'] ?? '', '/api/') !== false)
+                || (strpos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false);
+            if ($esApi) {
+                header('Content-Type: application/json; charset=utf-8');
+                die(json_encode([
+                    'error' => true,
+                    'exito' => false,
+                    'mensaje' => 'Error de conexión a la base de datos. Contacte al administrador.'
+                ], JSON_UNESCAPED_UNICODE));
+            }
+            die('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Error de servicio</title></head>'
+              . '<body style="background:#0A0A0F;color:#EDE8DC;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:2rem">'
+              . '<div><h2>Servicio temporalmente no disponible</h2><p>No fue posible conectar con la base de datos. Contacte al administrador.</p></div>'
+              . '</body></html>');
         }
     }
 
